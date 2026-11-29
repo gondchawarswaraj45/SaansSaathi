@@ -1,293 +1,290 @@
-# SaansSaathi 🌿
+# SaansSaathi
 ### *Breathe Better. Live Smarter.*
 
-**AI-Powered Urban Air Quality & Family Health Protection Platform for Winter Smog Mitigation**
+**Urban Air Quality Monitoring, Household Protection Planning & AI Environmental Guidance for Winter Smog Mitigation**
 
 [![GitHub Repository](https://img.shields.io/badge/GitHub-SaansSaathi-10b981?style=for-the-badge&logo=github)](https://github.com/gondchawarswaraj45/SaansSaathi.git)
 [![Backend CI](https://github.com/gondchawarswaraj45/SaansSaathi/actions/workflows/backend-ci.yml/badge.svg)](https://github.com/gondchawarswaraj45/SaansSaathi/actions/workflows/backend-ci.yml)
 [![Frontend CI](https://github.com/gondchawarswaraj45/SaansSaathi/actions/workflows/frontend-ci.yml/badge.svg)](https://github.com/gondchawarswaraj45/SaansSaathi/actions/workflows/frontend-ci.yml)
-[![Backend](https://img.shields.io/badge/Backend-Spring%20Boot%203.3%20%7C%20Java%2017-f97316?style=for-the-badge&logo=springboot)](https://spring.io/projects/spring-boot)
+[![Backend](https://img.shields.io/badge/Backend-Spring%20Boot%203.3.5%20%7C%20Java%2017-f97316?style=for-the-badge&logo=springboot)](https://spring.io/projects/spring-boot)
 [![Frontend](https://img.shields.io/badge/Frontend-React%2019%20%7C%20TypeScript-38bdf8?style=for-the-badge&logo=react)](https://react.dev)
-[![AI Engine](https://img.shields.io/badge/AI-Google%20Gemini%201.5%20Flash-8b5cf6?style=for-the-badge&logo=google)](https://ai.google.dev/)
 [![Database](https://img.shields.io/badge/Database-SQLite%203%20%7C%20MySQL%208.0-0284c7?style=for-the-badge&logo=sqlite)](https://www.sqlite.org/)
 [![Styling](https://img.shields.io/badge/Styling-Tailwind%20CSS%20v3-06b6d4?style=for-the-badge&logo=tailwindcss)](https://tailwindcss.com)
 
 ---
 
-## 🔗 Live Deployments & Documentation Quick Links
+## Live Deployments & Quick Links
 
 | Resource | Link / Target | Description |
 |:---|:---|:---|
-| **Frontend Web App (Live)** | [https://saanssaathi.vercel.app](https://saanssaathi.vercel.app) | Single-page application hosted on Vercel CDN edge |
-| **Backend REST API (Live)** | [https://saanssaathi-api.onrender.com](https://saanssaathi-api.onrender.com) | Spring Boot 3 containerized web service on Render |
-| **API Health Probe** | [`/api/health`](https://saanssaathi-api.onrender.com/api/health) | Zero-downtime liveness and readiness probe |
-| **Interactive OpenAPI / Swagger** | [`/swagger-ui.html`](http://localhost:8080/swagger-ui.html) | OpenAPI 3.0 interactive documentation |
-| **System Architecture Guide** | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | In-depth technical architecture and telemetry pipeline |
-| **Database Specification & ERD** | [docs/DATABASE.md](docs/DATABASE.md) | 19-table schema, Mermaid ER diagram, SQLite & MySQL types |
-| **Complete REST API Reference** | [docs/API.md](docs/API.md) | All 43 endpoints with request/response schemas |
+| **Frontend Web App (Vercel)** | [saans-saathi-seven.vercel.app](https://saans-saathi-seven.vercel.app) | React + Vite SPA with edge rewrites and HTTP security headers |
+| **Backend REST API (Render)** | [saanssaathi.onrender.com](https://saanssaathi.onrender.com) | Dockerized Spring Boot 3 service |
+| **API Health Probe** | [`/api/health`](https://saanssaathi.onrender.com/api/health) | Service liveness and database readiness endpoint |
+| **OpenAPI / Swagger UI (Dev)** | [`/swagger-ui.html`](http://localhost:8080/swagger-ui.html) | Interactive API documentation (enabled in dev, disabled in `prod`) |
+| **System Architecture Guide** | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Technical architecture and telemetry pipeline |
+| **Database Specification & ERD** | [docs/DATABASE.md](docs/DATABASE.md) | Schema, relationships ([docs/er-diagram.md](docs/er-diagram.md)), SQLite & MySQL mapping |
+| **REST API Reference** | [docs/API.md](docs/API.md) | Endpoint documentation & schemas |
 | **Design System & UI/UX** | [docs/DESIGN.md](docs/DESIGN.md) | CPCB 6-tier color scales, typography, and UX patterns |
-| **Postman API Collection** | [docs/postman-collection.json](docs/postman-collection.json) | Ready-to-import v2.1.0 Postman collection |
-| **Production Deployment Playbook**| [suggestions/09_production_deployment_playbook.txt](suggestions/09_production_deployment_playbook.txt) | Cloud configuration for Vercel, Render, and UptimeRobot |
-| **Submission & Pitch Showcase** | [suggestions/10_documentation_and_submission_showcase.txt](suggestions/10_documentation_and_submission_showcase.txt) | Hackathon presentation pitch and evaluation guide |
+| **Postman API Collection** | [docs/postman-collection.json](docs/postman-collection.json) | Importable API collection |
+| **Deployment Playbook** | [suggestions/09_production_deployment_playbook.txt](suggestions/09_production_deployment_playbook.txt) | Cloud setup reference notes |
+| **Pitch & Showcase Notes** | [suggestions/10_documentation_and_submission_showcase.txt](suggestions/10_documentation_and_submission_showcase.txt) | Hackathon presentation and overview notes |
 
 ---
 
-## 📌 Executive Summary & Problem Context
+## Overview & Problem Context
 
-In Indian urban centers (e.g., Delhi NCR, Pune, Mumbai, Jaipur, Lucknow, Kolkata), winter brings severe **atmospheric temperature inversion**. Cold air near the surface becomes trapped beneath a blanket of warm air, arresting vertical convection and preventing pollutant dispersion. Consequently, vehicular emissions, construction dust, industrial effluents, and biomass burning accumulate at ground level, driving AQI values to hazardous (300 to 500+) levels.
+During North Indian winter months, **atmospheric temperature inversion** traps cold surface air beneath warmer air aloft, causing vehicular exhaust, road dust, and smoke particulates to accumulate near breathing height—especially during early mornings (`06:00 AM – 10:00 AM`) and late evenings.
 
-Most existing air quality applications simply display a single city-wide number without actionable context. Families face five distinct bottlenecks:
-1. **Ambiguity of Danger**: Raw $PM_{2.5}$ numbers lack actionable medical and lifestyle meaning for different age groups.
-2. **Timing of Exposure**: Inversion smog peaks between 6:00 AM and 10:00 AM, precisely when people exercise or commute.
-3. **Family Vulnerability Differences**: A healthy adult, a 6-year-old child, an 80-year-old senior, and an asthma patient require radically different precautions.
-4. **Indoor Smog Misconceptions**: Indoor air during unventilated cooking or coil burning can be 3x more toxic than outdoor air.
-5. **Passive Helplessness**: Lack of structured habits or affordable DIY interventions (such as low-cost HEPA purifiers).
+Single city-wide AQI numbers leave families guessing what action to take for an elderly asthma patient, a school-aged child, or indoor cooking exposure. **SaansSaathi** (*सांस साथी — "Your Breath Companion"*) pairs **homepage-first live public AQI monitoring** with personalized household protection workflows:
 
-**SaansSaathi** (*सांस साथी — "Your Breath Companion"*) solves these challenges through an end-to-end full-stack web application designed for Indian urban families. It bridges real-time sensor telemetry, algorithmic CPCB calculations, family vulnerability profiling, home air assessment, and Google Gemini AI into an integrated daily protection companion.
+- **Zero-Friction Public Preview (`/`)**: Anyone can immediately check live AQI, pollutants ($PM_{2.5}$, $PM_{10}$, $NO_2$, $SO_2$, $CO$, $O_3$), weather, smog timing windows, and practical protection guides via city selector, search, or browser GPS—without logging in first.
+- **No Fake Demo Data**: Starts with clean reference catalogs (cities, CPCB pollutants, clean-air challenges, and monitoring station coordinates) and **zero predefined user accounts** or hardcoded default readings. Every enrolled user supplies their own location, household members, and home assessment.
 
 ---
 
-## 🏛️ System Architecture
+## System Architecture
 
 ```mermaid
 flowchart TD
     subgraph Client ["Frontend (React 19 + TypeScript + Vite)"]
-        UI["UI Layer (Tailwind CSS + Lucide)"]
-        Dashboard["Real-Time Dashboard & Recharts"]
-        FamilyModule["Family Health Matrix"]
-        IndoorModule["Indoor Hacks & Clean Air Room"]
-        PlannerModule["Diurnal Routine Planner"]
-        MapModule["Leaflet Geospatial Map"]
-        AIChat["AI Saathi Copilot (Gemini)"]
-        NotifBell["Notification Bell & Alerts"]
-        Zustand["Zustand Auth & Theme Stores"]
-        Axios["Axios Client (JWT Interceptor)"]
+        Landing["Public Landing & Live AQI Check (/)"]
+        Shell["App Shell (Collapsible Sidebar, ProfileMenu, Footer, Dark/Light Theme)"]
+        Dashboard["Dashboard & 24h Curve (Recharts)"]
+        MapView["Interactive Station Map (Leaflet + OpenStreetMap)"]
+        Family["Family Protection Matrix (/family)"]
+        Indoor["Indoor Guide & Clean Air Room (/indoor)"]
+        Planner["Diurnal Routine Planner (/planner)"]
+        Assistant["SaansSaathi Air Assistant (/chat)"]
+        Profile["Profile, Locations, Password & Account Delete (/profile)"]
+        Store["Zustand Auth & Theme Stores + Axios JWT Interceptors"]
     end
 
-    subgraph Backend ["Backend (Java 17 + Spring Boot 3)"]
-        Security["Spring Security (Stateless JWT HMAC-256)"]
-        REST["REST Controllers (/api/*)"]
-        
+    subgraph Backend ["Backend (Java 17 + Spring Boot 3.3.5)"]
+        Security["Spring Security (Stateless JWT HS256 + 401 Entry Point)"]
+        Controllers["REST Controllers (/api/*)"]
+
         subgraph CoreServices ["Core Services Layer"]
-            AQIEngine["CPCB Calculation Engine (Linear Interpolation)"]
-            RecEngine["Family Recommendation Risk Matrix"]
-            IndoorService["Indoor Air Assessment & Clean Air Room"]
-            PlannerService["Diurnal Inversion Routine Planner"]
-            AIService["Gemini AI Service with Medical Guardrails"]
-            MapService["Geospatial Station Aggregator"]
-            NotifService["Notification & Alert Manager"]
-            Scheduler["AqiAlertJob (30-min threshold check & 7 AM Briefing)"]
+            AQIService["AirQualityService + CPCB Piecewise Linear Engine"]
+            MapService["MapDataController (Live Station Aggregation)"]
+            RecEngine["Family Recommendation Engine"]
+            IndoorSvc["IndoorAirService"]
+            PlannerSvc["RoutinePlannerService"]
+            ChatSvc["Air Assistant Service (Medical Guardrails + Multi-Tier Fallback)"]
+            NotifSvc["Notification & Challenge Services"]
+            Scheduler["AqiAlertJob (30-min Threshold Scheduler)"]
         end
 
         JPA["Spring Data JPA Repositories"]
     end
 
-    subgraph DataLayer ["Data & Telemetry Layer"]
-        SQLite[("Embedded SQLite 3 (Default, Zero Setup) / MySQL 8.0")]
-        OpenAQ[("OpenAQ API v3 / CPCB Telemetry")]
-        OpenMeteo[("Open-Meteo Weather API")]
-        GeminiAPI[("Google Gemini 1.5 Flash API")]
+    subgraph ExternalAndData ["Database & External Telemetry / AI"]
+        DB[("Embedded SQLite 3 (Default) / MySQL 8.0")]
+        OpenMeteo[("Open-Meteo Air Quality, Geocoding & Weather APIs")]
+        ChatAPI[("OpenAI-Compatible Chat API (e.g. Groq) + Gemini Fallback")]
     end
 
-    UI --> Axios
-    Axios --> Security
-    Security --> REST
-    REST --> CoreServices
+    Landing --> Store
+    Shell --> Store
+    Dashboard --> Store
+    MapView --> Store
+    Family --> Store
+    Indoor --> Store
+    Planner --> Store
+    Assistant --> Store
+    Profile --> Store
+
+    Store --> Security
+    Security --> Controllers
+    Controllers --> CoreServices
     CoreServices --> JPA
-    JPA --> SQLite
-    AQIEngine -.-> OpenAQ
-    AQIEngine -.-> OpenMeteo
-    AIService -.-> GeminiAPI
-    Scheduler --> NotifService
+    JPA --> DB
+    AQIService -.-> OpenMeteo
+    MapService -.-> OpenMeteo
+    ChatSvc -.-> ChatAPI
+    Scheduler --> NotifSvc
 ```
 
-*For comprehensive architecture details, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).*
+*For deeper architectural details, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).*
 
 ---
 
-## 🌟 Core Modules & Capabilities
+## Core Features & Routes
 
-### 1. 📊 Real-Time CPCB Air Quality Engine
-- **Accurate Linear Interpolation**: Implements the official Central Pollution Control Board (CPCB) formula:
+### 1. Public Landing & Live Location Check (`/`, `/about`, `/privacy`, `/terms`)
+- Live outdoor air quality lookup by dropdown city, search query, or browser geolocation (`Use My Location`), powered by Open-Meteo telemetry and CPCB sub-index calculations.
+- Visual guides explaining morning temperature inversion windows (`06:00 AM – 10:00 AM` peak vs. `01:00 PM – 03:30 PM` ventilation window), Clean Air Room preparation, Household Care, N95 protection, and FAQs.
+
+### 2. Live Dashboard & Diurnal Analytics (`/dashboard`)
+- Displays dominant CPCB AQI sub-index calculated via piecewise linear interpolation:
   $$\text{AQI} = \frac{I_{\text{high}} - I_{\text{low}}}{B_{\text{high}} - B_{\text{low}}} \times (C - B_{\text{low}}) + I_{\text{low}}$$
-- **Multi-Pollutant Tracking**: Evaluates $PM_{2.5}$, $PM_{10}$, $NO_2$, $SO_2$, $CO$, $O_3$, and selects the dominant sub-index.
-- **Diurnal Weather Correlation**: Integrates temperature, humidity, wind velocity, and inversion layer indicators via Open-Meteo.
-- **24-Hour Recharts Timeline**: Visualizes diurnal curves, showing daytime smog peaks and dispersion periods.
+- Tracks $PM_{2.5}$, $PM_{10}$, $NO_2$, $SO_2$, $CO$, and $O_3$ alongside live temperature, humidity, wind speed, a 24-hour diurnal curve (`Recharts`), location switching/saving, and tailored household guidance.
 
-### 2. 👨‍👩‍👧‍👦 Personalized Family Protection Matrix
-- **Demographic Vulnerability Profiling**: Profiles family members by life stage (Infant, Child, Adult, Senior) and health condition (Asthma, COPD, Cardiac, Pregnancy).
-- **Rule-Based Risk Calculation**: Automatically evaluates individual exposure risks when local AQI transitions across CPCB bands (Good, Satisfactory, Moderate, Poor, Very Poor, Severe).
-- **Actionable Safety Protocols**: Prescribes specific interventions: N95/FFP2 respirator advisories, school recess shifts, bronchodilator accessibility notices, and outdoor cardiovascular caps.
+### 3. Interactive Geospatial Pollution Map (`/map`)
+- Leaflet + OpenStreetMap view plotting reference monitoring stations across India with CPCB color-coded AQI badges.
+- Region filter, severity filter, station search, GPS locate-me, station drill-down popup (PM2.5, PM10, timestamp, advisory), and one-click `Set Location` integration.
 
-### 3. 🏠 Indoor Air Quality Assistant & Clean Air Room
-- **3-Step Residential Assessment**: Evaluates kitchen fuel type (LPG vs. Biomass), exhaust capacity, floor elevation, window seals, incense/dhoop burning, and mosquito coil usage.
-- **EPA Clean Air Room Blueprint**: Step-by-step guidance to convert an interior room into an ultra-clean refuge during winter smog peaks.
-- **Low-Cost DIY Air Purifier Guide**: Complete schematic to construct a high-efficiency particulate filter using an Indian 230V box-fan/exhaust paired with a MERV-13 / HEPA filter for under ₹1,500.
-- **Outdoor vs. Indoor Differential**: Real-time comparison estimating indoor PM2.5 levels based on household characteristics.
+### 4. Personalized Family Protection Matrix (`/family`)
+- Enroll real household members by age group (`INFANT`, `CHILD`, `ADULT`, `SENIOR`), sensitivity profile (e.g., asthma/respiratory, cardiac, pregnancy), and daily outdoor exposure hours.
+- Evaluates personalized risk tiers against current local AQI and outputs targeted daily precautions.
 
-### 4. 📅 Smart Daily Routine Planner (Diurnal Inversion Sync)
-- **Inversion-Aware Scheduling**: Winter smog concentrates between 6:00 AM and 10:00 AM due to radiational cooling. SaansSaathi shifts morning jogging, dog walking, and school transit to protected indoor alternatives.
-- **Golden Ventilation Window**: Pinpoints the 1:00 PM – 3:30 PM window when solar heating breaks the inversion layer, allowing fresh air exchange without soot intrusion.
-- **Activity Tracker**: Family members can check off completed tasks and log compliance.
+### 5. Indoor Air Quality & Clean Air Room (`/indoor`)
+- 3-step residential assessment (room count, kitchen fuel, exhaust ventilation, air purifier availability, incense/coil use, budget) and Outdoor vs. Indoor differential view.
+- Interactive **5-Step Clean Air Room Blueprint** checklist plus a low-cost **DIY Box Fan + MERV-13 / HEPA** purifier build guide.
 
-### 5. 🤖 AI Saathi (Google Gemini 1.5 Flash Copilot)
-- **Multi-Context Enrichment**: Every prompt is enriched with the family's profile, latest home assessment score, and localized station AQI.
-- **Medical Safety Guardrails**: Incorporates strict safety boundaries. Never prescribes medicines or diagnoses illnesses; directs users with severe dyspnea, chest tightness, or cyanosis to emergency healthcare providers.
-- **Resilient NLP Fallback**: Offline rule-based response engine guarantees assistance even if external LLM quotas or network constraints occur.
+### 6. Smart Daily Routine Planner (`/planner`)
+- Synchronizes daily routines (commute, exercise, errands, ventilation) with winter inversion hours and surfaces optimal low-exposure outdoor windows.
 
-### 6. 🗺️ Interactive Geospatial Map (Leaflet + OpenStreetMap)
-- **Official CPCB Color Scale**: Map markers are rendered as circular badges with exact numeric AQI values, colored according to CPCB thresholds (#55A630 to #6B0504).
-- **Live Station Popups**: Station name, dominant pollutant, last reading timestamp, and a single-click "Set as my location" button.
-- **GPS Locate Me**: High-accuracy browser geolocation flies the camera to the user's immediate coordinates and highlights the nearest sensor.
+### 7. SaansSaathi Air Assistant (`/chat`)
+- Enriches each query with the user's enrolled family profile, latest home assessment, and current city AQI.
+- Enforces strict medical safety guardrails (never diagnoses or alters medications; includes emergency guidance and precautionary disclaimer).
+- **3-tier resilient execution**:
+  1. Primary OpenAI-compatible Chat Completion API (`CHAT_API_KEY` / `CHAT_API_URL`, default Groq `openai/gpt-oss-120b`).
+  2. Secondary Google Gemini API fallback (`GEMINI_API_KEY`, default `gemini-1.5-flash`).
+  3. Built-in offline rule-based environmental guidance engine when external API keys or connectivity are absent.
 
-### 7. 🔔 Notifications & Automated Smog Alerts
-- **Background Scheduler**: 30-minute background job (`AqiAlertJob`) monitors sensor thresholds against user preferences.
-- **Anti-Spam Throttling**: Limits duplicate alerts to once every 2 hours per category.
-- **7:00 AM Morning Briefing**: Daily forecast push notification advising families on safe daily schedules before they step out.
-- **Interactive Notification Bell**: Real-time unread badge counter, quick preview dropdown, and full preferences dashboard.
-
-### 8. 🏆 Clean Air Challenges & Gamification
-- 10 structured community challenges designed to lower emissions (e.g., No-Idle Commutes, Smoke-Free Living, Metro Week).
-- Point progression and 6 unlockable badges to foster sustainable family habits.
+### 8. Notifications, Challenges, Profile & Preferences (`/notifications`, `/challenges`, `/profile`, `/settings`, `/admin`)
+- Automated background threshold alert checks (`AqiAlertJob`), 10 structured clean-air habits challenges, bidirectional Dark/Light theme persistence (`saanssaathi_theme`), saved locations manager, password updates, and full cascading account deletion (`DELETE /api/auth/me`).
 
 ---
 
-## 🎨 CPCB Air Quality Index Standard
+## CPCB Air Quality Index Standard
 
-SaansSaathi strictly implements India's **Central Pollution Control Board (CPCB)** 6-tier classification:
-
-| AQI Band | Category | Color Code | Health Impact & Primary Recommendation |
+| AQI Band | Category | Color Code | Primary Guidance |
 |:---:|:---:|:---:|:---|
-| **0 – 50** | **Good** | `#55A630` | Minimal impact. Safe for all outdoor activities and natural ventilation. |
-| **51 – 100** | **Satisfactory** | `#80B918` | Minor breathing discomfort to sensitive individuals. Normal outdoor routines. |
-| **101 – 200** | **Moderate** | `#FFB703` | Breathing discomfort to people with lungs, asthma, and heart diseases. |
-| **201 – 300** | **Poor** | `#FB8500` | Breathing discomfort on prolonged exposure. Avoid morning outdoor workouts. |
-| **301 – 400** | **Very Poor** | `#D90429` | Respiratory illness on prolonged exposure. Keep windows closed; run HEPA purifiers. |
-| **401 – 500** | **Severe** | `#6B0504` | Affects healthy people and seriously impacts those with existing diseases. Stay indoors. |
+| **0 – 50** | **Good** | `#55A630` | Minimal impact; safe for outdoor activity and natural ventilation. |
+| **51 – 100** | **Satisfactory** | `#80B918` | Minor breathing discomfort to sensitive individuals. |
+| **101 – 200** | **Moderate** | `#FFB703` | Discomfort for people with asthma, lung, or heart conditions, children, and seniors. |
+| **201 – 300** | **Poor** | `#FB8500` | Discomfort on prolonged exposure; avoid morning outdoor workouts. |
+| **301 – 400** | **Very Poor** | `#D90429` | Respiratory illness on prolonged exposure; seal rooms and use N95/N99 masks outdoors. |
+| **401 – 500+** | **Severe** | `#6B0504` | Health risk even for healthy individuals; stay indoors inside a Clean Air Room. |
 
 ---
 
-## ⚙️ Environment Variables Reference Guide
+## Environment Variables Reference
 
-### Backend Environment Variables (`backend/`)
-| Variable | Required | Default (Dev) | Description |
+Template files are provided at [`.env.example`](.env.example), [`backend/.env.example`](backend/.env.example), and [`frontend/.env.example`](frontend/.env.example).
+
+### Backend (`backend/.env` or Cloud Service Environment)
+
+| Variable | Required | Default (`application.yml` / `prod`) | Description |
 |:---|:---:|:---|:---|
-| `SPRING_PROFILES_ACTIVE` | No | `dev` | Active Spring profile (`dev` or `prod`) |
-| `DB_URL` | No | `jdbc:sqlite:saanssaathi.db` | JDBC connection string. Set to `jdbc:mysql://...` for MySQL. |
-| `DB_USERNAME` | No | `saanssaathi` | Database username (used when MySQL is enabled) |
-| `DB_PASSWORD` | No | `saanssaathi123` | Database password (used when MySQL is enabled) |
-| `JWT_SECRET` | Recommended | `404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970` | 256-bit hexadecimal string for HMAC-SHA256 signing |
-| `JWT_EXPIRATION_MS` | No | `3600000` | Access token lifespan (1 hour in ms) |
-| `JWT_REFRESH_EXPIRATION_MS` | No | `604800000` | Refresh token lifespan (7 days in ms) |
-| `GEMINI_API_KEY` | Recommended | *(Offline NLP Fallback)* | Google Gemini 1.5 Flash API Key from Google AI Studio |
-| `OPENAQ_API_KEY` | No | *(Public Tier)* | Optional API key for high-volume OpenAQ v3 requests |
-| `FRONTEND_URL` | No | `http://localhost:5173` | Allowed CORS origin (set to Vercel production domain) |
-| `SERVER_PORT` | No | `8080` | HTTP port for Spring Boot application |
+| `SPRING_PROFILES_ACTIVE` | No | `dev` (use `prod` in Docker/cloud) | Active Spring profile (`dev`, `prod`, or `test`) |
+| `PORT` | No | `8080` | HTTP port bound by Spring Boot |
+| `DB_URL` | No | `jdbc:sqlite:saanssaathi.db` (`jdbc:sqlite:/data/saanssaathi.db` in `prod`) | JDBC URL (SQLite file path or MySQL connection string) |
+| `DB_DRIVER` | No | `org.sqlite.JDBC` | JDBC driver class (`com.mysql.cj.jdbc.Driver` for MySQL) |
+| `DB_PLATFORM` | No | `org.hibernate.community.dialect.SQLiteDialect` | Hibernate SQL dialect |
+| `HIBERNATE_DIALECT` | No | `org.hibernate.community.dialect.SQLiteDialect` | Explicit Hibernate dialect override |
+| `FLYWAY_ENABLED` | No | `false` | Toggle Flyway migrations |
+| `SPRING_DATASOURCE_USERNAME` | MySQL only | *(none)* | Database username when using MySQL |
+| `SPRING_DATASOURCE_PASSWORD` | MySQL only | *(none)* | Database password when using MySQL |
+| `JWT_SECRET` | **Yes (`prod`)** | Dev-only fallback string | Random 32+ character HMAC-SHA256 signing secret |
+| `FRONTEND_URL` | Yes (`prod`) | `http://localhost:5173` | Comma-separated allowed CORS origins or wildcard patterns (e.g. `https://saans-saathi-seven.vercel.app`) |
+| `CHAT_API_KEY` | Recommended | *(Fallback)* | API key for primary OpenAI-compatible Chat API (Groq) |
+| `CHAT_API_URL` | No | `https://api.groq.com/openai/v1/chat/completions` | Chat completions endpoint URL |
+| `CHAT_API_MODEL` | No | `openai/gpt-oss-120b` | Model identifier for Chat API |
+| `GEMINI_API_KEY` | Optional | *(Fallback)* | Optional Google Gemini fallback API key |
+| `OPENAQ_API_KEY` | Optional | *(Unauthenticated Open-Meteo)* | Optional key for extended OpenAQ v3 usage |
 
-### Frontend Environment Variables (`frontend/`)
-| Variable | Required | Default (Dev) | Description |
+### Frontend (`frontend/.env.local` or Hosting Provider Environment)
+
+| Variable | Required | Example | Description |
 |:---|:---:|:---|:---|
-| `VITE_API_BASE_URL` | No | `http://localhost:8080` | URL of the backend REST API |
+| `VITE_API_BASE_URL` | Yes (for separate origin deploy) | `http://localhost:8080/api` (dev) or `https://saanssaathi.onrender.com/api` (prod) | Full backend API base URL including `/api` (or `/api` behind Nginx reverse proxy) |
 
 ---
 
-## 🚀 Quick Start & Local Setup
+## Quick Start
 
-### System Prerequisites
-- **Java**: OpenJDK 17 or higher
-- **Node.js**: v18.0.0 or higher (v20+ recommended)
-- **Maven**: 3.8+ (or included in PATH)
-- **Database**: Zero external setup required! SQLite 3 is embedded out-of-the-box.
+### Prerequisites
+- **Java**: OpenJDK 17+
+- **Maven**: 3.8+
+- **Node.js**: v20+ recommended
 
-### 1. Clone Repository
+### Option 1: Local Development (Zero-Setup SQLite)
+
+1. **Clone & configure environment (optional for local dev)**:
+   ```bash
+   git clone https://github.com/gondchawarswaraj45/SaansSaathi.git
+   cd saansSaathi
+   ```
+   Optionally copy `backend/.env.example` to `backend/.env` and add your `CHAT_API_KEY` (the backend reads `backend/.env` automatically via `spring.config.import`).
+
+2. **Start the Backend**:
+   ```bash
+   cd backend
+   mvn spring-boot:run
+   ```
+   - API runs at `http://localhost:8080` (`GET /api/health`)
+   - Embedded SQLite database initializes at `backend/saanssaathi.db` with 30 reference cities, 8 criteria pollutants, 10 clean-air challenges, 8 monitoring station coordinates, and **zero predefined users**.
+
+3. **Start the Frontend**:
+   ```bash
+   cd ../frontend
+   npm install
+   npm run dev
+   ```
+   - Opens at `http://localhost:5173`
+   - Explore the live public AQI preview right on `/`, then click **Create Account** (`/register`) to enroll your own household.
+
+### Option 2: Docker Compose (MySQL + Spring Boot + Nginx Frontend)
+
 ```bash
-git clone https://github.com/gondchawarswaraj45/SaansSaathi.git
-cd saansSaathi
+cp .env.example .env
+# Edit .env to set strong JWT_SECRET, database passwords, and optional CHAT_API_KEY
+docker compose up --build -d
 ```
-
-### 2. Run Backend (Zero-Setup SQLite Mode)
-```bash
-cd backend
-mvn spring-boot:run
-```
-- Server boots at: `http://localhost:8080`
-- SQLite file auto-generated at: `backend/saanssaathi.db`
-- Baseline data (30 Indian cities, 8 pollutants, 10 challenges) is auto-seeded!
-- Interactive OpenAPI / Swagger UI: `http://localhost:8080/swagger-ui.html`
-
-*(Optional: If you prefer running MySQL via Docker, run `docker compose up -d mysql` and launch with `-Dspring.profiles.active=dev`)*
-
-### 3. Run Frontend (React + Vite)
-```bash
-cd ../frontend
-npm install
-npm run dev
-```
-- Single-page application renders at: `http://localhost:5173`
-
-### 4. Verified Demo Accounts
-| Account Type | Email | Password | Role |
-|:---|:---|:---|:---|
-| **Regular User** | `swaraj@saanssaathi.org` | `Pass@1234` | `ROLE_USER` |
-| **System Admin** | `admin@saanssaathi.org` | `Admin@1234` | `ROLE_ADMIN` |
+- Frontend (Nginx): `http://localhost:3000`
+- Backend API: `http://localhost:8080/api/health`
 
 ---
 
-## 🧪 Automated Testing & Verification
+## Cloud Deployment
 
-Both backend and frontend CI pipelines are automated through GitHub Actions:
+- **Backend (Render Docker)**: Configured via [`render.yaml`](render.yaml) and [`backend/Dockerfile`](backend/Dockerfile). Set Root Directory to `backend`, configure `SPRING_PROFILES_ACTIVE=prod`, `DB_URL=jdbc:sqlite:/tmp/saanssaathi.db` (free tier) or `/data/saanssaathi.db` (with persistent disk), `JWT_SECRET`, `CHAT_API_KEY`, and `FRONTEND_URL`.
+- **Frontend (Vercel)**: Connect the repository with Root Directory set to `frontend`, Vite preset, and `VITE_API_BASE_URL=https://saanssaathi.onrender.com/api`. Client-side routing rewrites and security headers are defined in [`frontend/vercel.json`](frontend/vercel.json).
+
+---
+
+## Automated Tests & Verification
 
 ```bash
-# 1. Run all 36 Backend JUnit 5 & MockMvc Integration Tests
+# 1. Backend JUnit 5 & Integration Tests (36 tests across 12 test suites)
 cd backend
 mvn test
-# Result: Tests run: 36, Failures: 0, Errors: 0, Skipped: 0 (BUILD SUCCESS)
 
-# 2. Run Frontend Vitest Unit & Component Tests
+# 2. Frontend Type-Check, Lint, Vitest Suite (15 tests across 5 files) & Build
 cd ../frontend
+npm run type-check
+npm run lint
 npm test
-# Result: 12 passed in 4 test suites (100% passing)
-
-# 3. Type-check & Production Asset Compilation
 npm run build
-# Result: tsc -b && vite build -> dist/ generated with 0 errors
+```
+
+Both pipelines run automatically via GitHub Actions on push/PR ([Backend CI](.github/workflows/backend-ci.yml) & [Frontend CI](.github/workflows/frontend-ci.yml)).
+
+---
+
+## Repository Layout
+
+```text
+saansSaathi/
+├── .github/workflows/     # Backend & Frontend GitHub Actions CI workflows
+├── backend/               # Java 17 + Spring Boot 3 REST API, Dockerfile, .env.example
+├── frontend/              # React 19 + TypeScript + Vite SPA, Dockerfile, nginx.conf, vercel.json
+├── docs/                  # Architecture, Database, API, Design System, ERD & Postman collection
+├── suggestions/           # Design, deployment, and pitch reference notes
+├── docker-compose.yml     # Full-stack Docker setup (MySQL + Spring Boot + Nginx)
+├── render.yaml            # Render blueprint deployment definition
+├── .env.example           # Root Docker Compose environment template
+└── README.md
 ```
 
 ---
 
-## 🌐 Production Cloud Topology
+## Attribution
 
-```
-┌──────────────────────────────────────┐     ┌──────────────────────────────────────┐
-│             VERCEL CDN               │     │          RENDER.COM CLOUD            │
-│          (Frontend SPA)              │     │       (Spring Boot Container)        │
-│                                      │     │                                      │
-│  - Static Asset Delivery             │     │  - Docker Multi-Stage Image          │
-│  - Client-Side Routing Rewrites      │────▶│  - Eclipse Temurin 17 JRE            │
-│  - Environment: VITE_API_BASE_URL    │     │  - Persistent Volume: /data          │
-│  - SSL / TLS Termination             │     │  - Environment: SPRING_PROFILES=prod │
-└──────────────────────────────────────┘     └──────────────────┬───────────────────┘
-                                                                │
-                                                                ▼
-                                             ┌──────────────────────────────────────┐
-                                             │             UPTIMEROBOT              │
-                                             │     (Free Cold-Start Keepalive)      │
-                                             │                                      │
-                                             │  - Pings GET /api/health every 10m   │
-                                             │  - Prevents free-tier spin down      │
-                                             └──────────────────────────────────────┘
-```
-
----
-
-## 🤝 Project Team & Attribution
-
-- **Lead Engineer & Architect**: **Swaraj Gondchawar** ([@gondchawarswaraj45](https://github.com/gondchawarswaraj45))
-- **Data Attributions**:
-  - Central Pollution Control Board (CPCB), Ministry of Environment, Forest and Climate Change, Govt of India
-  - OpenAQ API (Open Air Quality Community)
-  - Open-Meteo Weather API (CC-BY 4.0)
-  - OpenStreetMap contributors & CartoDB tiles
-  - Google Gemini 1.5 Flash (Google AI Studio)
-- **License**: [MIT License](LICENSE)
-- **Repository**: [https://github.com/gondchawarswaraj45/SaansSaathi.git](https://github.com/gondchawarswaraj45/SaansSaathi.git)
+- **Author & Maintainer**: **Swaraj Gondchawar** ([@gondchawarswaraj45](https://github.com/gondchawarswaraj45))
+- **Open Data & Standards**:
+  - Central Pollution Control Board (CPCB) National Air Quality Index guidelines
+  - Open-Meteo Air Quality, Geocoding & Weather APIs
+  - OpenStreetMap & CartoDB / Leaflet map tiles

@@ -69,6 +69,7 @@ backend/target/jacoco.exec
 # =====================================================
 *.log
 *.mp4
+screenshots-4k/
 logs/
 backend/logs/
 
