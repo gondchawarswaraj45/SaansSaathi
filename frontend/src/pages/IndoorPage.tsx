@@ -24,6 +24,8 @@ import { IndoorRecommendationCard } from '@/components/indoor/IndoorRecommendati
 import { CleanAirRoomGuideView } from '@/components/indoor/CleanAirRoomGuideView'
 import { DIYAirPurifierGuideView } from '@/components/indoor/DIYAirPurifierGuideView'
 import { OutdoorVsIndoorWidget } from '@/components/indoor/OutdoorVsIndoorWidget'
+import { locationApi } from '@/api/locationApi'
+import { airQualityApi } from '@/api/airQualityApi'
 
 export default function IndoorPage() {
   const [activeTab, setActiveTab] = useState<'assessment' | 'recommendations' | 'clean-air' | 'diy' | 'comparison'>('assessment')
@@ -32,20 +34,35 @@ export default function IndoorPage() {
   const [recommendations, setRecommendations] = useState<IndoorRecommendation[]>([])
   const [cleanAirGuide, setCleanAirGuide] = useState<CleanAirRoomGuide | null>(null)
   const [diyGuide, setDiyGuide] = useState<DiyAirPurifierGuide | null>(null)
+  const [liveOutdoorAqi, setLiveOutdoorAqi] = useState<number>(0)
 
   const [isLoading, setIsLoading] = useState(true)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  // Fetch initial guides and existing assessment
+  // Fetch initial guides, user's real assessment, and live location AQI
   useEffect(() => {
     async function loadData() {
       setIsLoading(true)
       try {
-        const [assessRes, cleanRes, diyRes] = await Promise.all([
+        const [assessRes, cleanRes, diyRes, locs] = await Promise.all([
           indoorApi.getLatestAssessment().catch(() => null),
           indoorApi.getCleanAirRoomGuide().catch(() => null),
           indoorApi.getDIYAirPurifierGuide().catch(() => null),
+          locationApi.getLocations().catch(() => []),
         ])
+
+        const primary = locs?.find((l) => l.primary || l.isPrimary) || locs?.[0]
+        if (primary) {
+          const aq = await airQualityApi.getCurrent({
+            city: primary.name,
+            lat: primary.latitude,
+            lng: primary.longitude,
+          }).catch(() => null)
+          if (aq?.aqi !== undefined) setLiveOutdoorAqi(aq.aqi)
+        } else {
+          const aq = await airQualityApi.getCurrent().catch(() => null)
+          if (aq?.aqi !== undefined) setLiveOutdoorAqi(aq.aqi)
+        }
 
         if (assessRes) {
           setAssessment(assessRes)
@@ -189,25 +206,31 @@ export default function IndoorPage() {
           </div>
 
           <div className="lg:col-span-5 space-y-5">
-            <div className="p-6 rounded-3xl bg-gradient-to-br from-brand-green-500/10 via-brand-sky-500/5 to-transparent border border-brand-green-500/20 space-y-3">
-              <div className="flex items-center gap-2 text-brand-green-800 dark:text-brand-green-300 font-bold text-sm">
-                <Sparkles className="w-5 h-5 text-brand-green-600" />
-                Why Indoor Source Control Matters
-              </div>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                During north Indian winter smog, high outdoor particulate levels are aggravated by indoor cooking
-                fumes (tadka), agarbatti incense, and mosquito coils. In an unvented room, these sources can easily drive
-                indoor PM2.5 past 500 µg/m³.
-              </p>
-              <div className="pt-2 text-xs font-semibold text-foreground/90 space-y-1.5">
-                <div className="flex items-center gap-2">
-                  <span className="text-brand-green-600">✓</span> Evidence-based solutions for every budget tier
+            {/* Editorial Clean Air Sanctuary Poster */}
+            <div className="rounded-3xl overflow-hidden border border-border bg-card shadow-sm">
+              <img
+                src="/images/poster-clean-air-room.jpg"
+                alt="Clean Air Room Sanctuary Poster"
+                className="w-full h-48 object-cover"
+              />
+              <div className="p-5 space-y-2">
+                <div className="flex items-center gap-2 text-brand-green-800 dark:text-brand-green-300 font-bold text-sm">
+                  <Sparkles className="w-4 h-4 text-brand-green-600" />
+                  Why Indoor Source Control Matters
                 </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-brand-green-600">✓</span> Inversion-aware ventilation timing guidance
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-brand-green-600">✓</span> Zero-cost behavioral modifications
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  During winter smog, high outdoor particulate levels are aggravated by indoor cooking fumes (tadka), agarbatti incense, and mosquito coils. Enter your real home architecture to generate your custom clean air refuge plan.
+                </p>
+                <div className="pt-1 text-xs font-semibold text-foreground/90 space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span className="text-brand-green-600">✓</span> Evidence-based solutions for every budget tier
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-brand-green-600">✓</span> Inversion-aware ventilation timing guidance
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-brand-green-600">✓</span> Zero-cost behavioral modifications
+                  </div>
                 </div>
               </div>
             </div>
@@ -298,8 +321,8 @@ export default function IndoorPage() {
       {activeTab === 'comparison' && (
         <div className="space-y-6">
           <OutdoorVsIndoorWidget
-            outdoorAqi={285}
-            indoorHazardScore={assessment?.estimatedIndoorAqiScore ?? 45}
+            outdoorAqi={liveOutdoorAqi}
+            indoorHazardScore={assessment?.estimatedIndoorAqiScore ?? 0}
             hasPurifier={assessment?.hasAirPurifier ?? false}
             usesIncenseOrCoils={assessment?.usesIncense || assessment?.usesMosquitoCoil}
           />

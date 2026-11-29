@@ -19,7 +19,25 @@ export interface FamilyProtectionPlan {
   memberPlans: MemberRecommendation[]
 }
 
+export interface FamilyGroupInfo {
+  id: number
+  familyName: string
+  createdAt?: string
+}
+
 export const familyApi = {
+  getGroup: async () => {
+    const res = await axiosClient.get<{ data: FamilyGroupInfo }>('/family')
+    return res.data.data
+  },
+
+  saveGroup: async (familyName: string) => {
+    const res = await axiosClient.post<{ data: FamilyGroupInfo }>('/family', null, {
+      params: { familyName },
+    })
+    return res.data.data
+  },
+
   getMembers: async () => {
     const res = await axiosClient.get<{ data: FamilyMember[] }>('/family/members')
     return res.data.data
@@ -40,9 +58,9 @@ export const familyApi = {
     return res.data
   },
 
-  getProtectionPlan: async (aqi: number = 285) => {
+  getProtectionPlan: async (aqi?: number) => {
     const res = await axiosClient.get<{ data: FamilyProtectionPlan }>('/family/recommendations', {
-      params: { aqi },
+      params: aqi !== undefined ? { aqi } : undefined,
     })
     return res.data.data
   },

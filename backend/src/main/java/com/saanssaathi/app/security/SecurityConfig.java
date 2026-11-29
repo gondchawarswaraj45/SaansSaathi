@@ -1,5 +1,6 @@
 package com.saanssaathi.app.security;
 
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -37,14 +38,17 @@ public class SecurityConfig {
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(cors -> {}) // Uses WebConfig CORS mapping
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .exceptionHandling(ex -> ex.authenticationEntryPoint((request, response, authException) ->
+                        response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Unauthorized")
+                ))
                 .authorizeHttpRequests(auth -> auth
                         // Public endpoints
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/api/health").permitAll()
-                        .requestMatchers("/api/auth/**").permitAll()
+                        .requestMatchers("/api/auth/login", "/api/auth/register", "/api/auth/refresh", "/api/auth/logout").permitAll()
                         .requestMatchers("/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         // Public preview of AQI and indoor guides
-                        .requestMatchers("/api/air-quality/current", "/api/air-quality/stations").permitAll()
+                        .requestMatchers("/api/air-quality/current", "/api/air-quality/stations", "/api/air-quality/history", "/api/air-quality/cities").permitAll()
                         .requestMatchers("/api/indoor/clean-air-room", "/api/indoor/diy-purifier-guide").permitAll()
                         .requestMatchers("/api/ai/explain").permitAll()
                         .requestMatchers("/api/map/**").permitAll()

@@ -2,6 +2,7 @@ package com.saanssaathi.app.controller;
 
 import com.saanssaathi.app.common.ApiResponse;
 import com.saanssaathi.app.model.dto.response.AirQualityResponse;
+import com.saanssaathi.app.model.entity.City;
 import com.saanssaathi.app.model.entity.MonitoringStation;
 import com.saanssaathi.app.service.AirQualityService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -40,10 +41,19 @@ public class AirQualityController {
     }
 
     @GetMapping("/history")
-    @Operation(summary = "Get historical pollution curve", description = "Returns 24-hour diurnal variation for area charts")
+    @Operation(summary = "Get live 24-hour pollution curve", description = "Returns today's hourly AQI curve for the requested location")
     public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getHistory(
-            @RequestParam(required = false, defaultValue = "1") Long stationId) {
-        List<Map<String, Object>> history = airQualityService.getHourlyHistory(stationId);
+            @RequestParam(required = false) Long stationId,
+            @RequestParam(required = false) String city,
+            @RequestParam(required = false) Double lat,
+            @RequestParam(required = false) Double lng) {
+        List<Map<String, Object>> history = airQualityService.getHourlyHistory(stationId, city, lat, lng);
         return ResponseEntity.ok(ApiResponse.success(history, "Hourly history retrieved"));
+    }
+
+    @GetMapping("/cities")
+    @Operation(summary = "List reference Indian cities")
+    public ResponseEntity<ApiResponse<List<City>>> getCities() {
+        return ResponseEntity.ok(ApiResponse.success(airQualityService.getAvailableCities(), "Cities retrieved"));
     }
 }

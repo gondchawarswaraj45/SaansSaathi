@@ -32,9 +32,16 @@ public class FamilyServiceImpl implements FamilyService {
     @Transactional
     public FamilyGroup getOrCreateFamilyGroup(User user, String familyName) {
         return familyGroupRepository.findByUser(user)
+                .map(existing -> {
+                    if (familyName != null && !familyName.isBlank() && !familyName.equals(existing.getFamilyName())) {
+                        existing.setFamilyName(familyName.trim());
+                        return familyGroupRepository.save(existing);
+                    }
+                    return existing;
+                })
                 .orElseGet(() -> {
                     String name = (familyName != null && !familyName.isBlank())
-                            ? familyName : user.getFullName() + "'s Family";
+                            ? familyName.trim() : user.getFullName() + "'s Family";
                     FamilyGroup newGroup = FamilyGroup.builder()
                             .user(user)
                             .familyName(name)

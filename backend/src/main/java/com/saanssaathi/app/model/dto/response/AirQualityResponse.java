@@ -1,5 +1,6 @@
 package com.saanssaathi.app.model.dto.response;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -20,6 +21,7 @@ public class AirQualityResponse {
     private Double latitude;
     private Double longitude;
     private String updatedAt;
+    @JsonProperty("isLive")
     private boolean isLive;
     private List<PollutantItem> pollutants;
     private WeatherInfo weather;

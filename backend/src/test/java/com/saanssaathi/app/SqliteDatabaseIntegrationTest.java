@@ -1,15 +1,12 @@
 package com.saanssaathi.app;
 
 import com.saanssaathi.app.model.entity.City;
-import com.saanssaathi.app.model.entity.CleanAirChallenge;
 import com.saanssaathi.app.model.entity.Pollutant;
-import com.saanssaathi.app.model.entity.User;
 import com.saanssaathi.app.repository.*;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.ActiveProfiles;
 
 import java.util.Optional;
 
@@ -34,11 +31,8 @@ class SqliteDatabaseIntegrationTest {
     @Autowired
     private MonitoringStationRepository stationRepository;
 
-    @Autowired
-    private AqiReadingRepository aqiReadingRepository;
-
     @Test
-    @DisplayName("Should successfully connect to SQLite and verify auto-seeded baseline data")
+    @DisplayName("Should successfully connect to SQLite and verify reference metadata without predefined users")
     void shouldVerifySqliteBaselineDataSeeded() {
         // Verify cities populated
         long cityCount = cityRepository.count();
@@ -60,21 +54,11 @@ class SqliteDatabaseIntegrationTest {
         long challengeCount = challengeRepository.count();
         assertThat(challengeCount).isGreaterThanOrEqualTo(10);
 
-        // Verify default users
-        Optional<User> admin = userRepository.findByEmail("admin@saanssaathi.org");
-        assertThat(admin).isPresent();
-        assertThat(admin.get().getRole()).isEqualTo(User.Role.ADMIN);
+        // Verify no demo user is pre-seeded
+        assertThat(userRepository.findByEmail("demo@saanssaathi.org")).isEmpty();
 
-        Optional<User> demo = userRepository.findByEmail("demo@saanssaathi.org");
-        assertThat(demo).isPresent();
-        assertThat(demo.get().getRole()).isEqualTo(User.Role.USER);
-
-        // Verify monitoring stations
+        // Verify monitoring stations coordinates
         long stationCount = stationRepository.count();
         assertThat(stationCount).isGreaterThanOrEqualTo(1);
-
-        // Verify live AQI readings
-        long readingCount = aqiReadingRepository.count();
-        assertThat(readingCount).isGreaterThanOrEqualTo(1);
     }
 }

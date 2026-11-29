@@ -21,18 +21,18 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/ai")
 @RequiredArgsConstructor
-@Tag(name = "AI Air Quality Assistant (Gemini)", description = "AI chat, health guidance, personalized indoor strategies, and pollutant term explanations")
+@Tag(name = "Air Quality Assistant", description = "Air quality consultation, health guidance, personalized indoor strategies, and pollutant term explanations")
 public class AIController {
 
     private final GeminiService geminiService;
 
     @PostMapping("/chat")
-    @Operation(summary = "Send chat message to SaansSaathi AI with context and guardrails")
+    @Operation(summary = "Send consultation message to SaansSaathi Air Assistant with context and guardrails")
     public ResponseEntity<ApiResponse<ChatMessageResponse>> chat(
             @AuthenticationPrincipal User user,
             @Valid @RequestBody ChatMessageRequest request) {
         ChatMessageResponse response = geminiService.chat(user.getId(), request);
-        return ResponseEntity.ok(ApiResponse.success(response, "AI response generated successfully"));
+        return ResponseEntity.ok(ApiResponse.success(response, "Response generated successfully"));
     }
 
     @GetMapping("/chat/sessions")
@@ -80,12 +80,12 @@ public class AIController {
     }
 
     @PostMapping("/family-recommendations")
-    @Operation(summary = "Generate an AI family protection plan based on members and AQI")
+    @Operation(summary = "Generate a tailored family protection plan based on members and live AQI")
     public ResponseEntity<ApiResponse<String>> generateFamilyPlan(
             @AuthenticationPrincipal User user,
-            @RequestParam(required = false, defaultValue = "285") Integer aqi) {
+            @RequestParam(required = false) Integer aqi) {
         String plan = geminiService.generateFamilyRecommendationsAI(user.getId(), aqi);
-        return ResponseEntity.ok(ApiResponse.success(plan, "AI family plan generated"));
+        return ResponseEntity.ok(ApiResponse.success(plan, "Family protection plan generated"));
     }
 
     @GetMapping("/explain")

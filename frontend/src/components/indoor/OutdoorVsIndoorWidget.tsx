@@ -8,13 +8,11 @@ interface Props {
 }
 
 export function OutdoorVsIndoorWidget({
-  outdoorAqi = 285,
-  indoorHazardScore = 45,
+  outdoorAqi = 0,
+  indoorHazardScore = 0,
   hasPurifier = false,
-  usesIncenseOrCoils = true,
+  usesIncenseOrCoils = false,
 }: Props) {
-  // Outdoor AQI vs Unmanaged Indoor vs Clean Air Room
-  // In winter, indoor unmanaged with incense/cooking can be higher than outdoor!
   const unmanagedIndoorAqi = Math.round(
     outdoorAqi * (usesIncenseOrCoils ? 1.25 : 0.85)
   )
@@ -22,9 +20,10 @@ export function OutdoorVsIndoorWidget({
     ? Math.round(outdoorAqi * 0.18)
     : Math.round(outdoorAqi * 0.28)
 
-  const reductionPercent = Math.round(
-    ((unmanagedIndoorAqi - sanctuaryIndoorAqi) / unmanagedIndoorAqi) * 100
-  )
+  const reductionPercent =
+    unmanagedIndoorAqi > 0
+      ? Math.round(((unmanagedIndoorAqi - sanctuaryIndoorAqi) / unmanagedIndoorAqi) * 100)
+      : 0
 
   const getAqiColor = (aqi: number) => {
     if (aqi <= 50) return 'text-aqi-good bg-aqi-good/10 border-aqi-good/30'

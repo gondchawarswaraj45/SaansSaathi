@@ -10,17 +10,18 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
 
 /**
- * DataInitializer seeds fundamental baseline entities into SQLite upon startup if empty:
- * - 30 Top Indian Cities
- * - 8 Standard Pollutants with CPCB / WHO limits
- * - 10 Clean Air Challenges
- * - Sample Urban Monitoring Stations & Live Telemetry Readings
- * - Default Admin and Demo Users
+ * DataInitializer seeds non-personal scientific reference metadata into SQLite upon startup if empty:
+ * - Reference Indian Cities (geographic lookup metadata)
+ * - 8 Criteria Pollutants with official CPCB / WHO thresholds
+ * - Clean Air Challenges catalog templates
+ * - Reference Public Monitoring Station coordinates
+ *
+ * NOTE: No predefined user accounts, demo profiles, family members, or fabricated telemetry readings are seeded.
+ * Users enroll directly and provide their own real details.
  */
 @Component
 @RequiredArgsConstructor
@@ -31,20 +32,16 @@ public class DataInitializer implements CommandLineRunner {
     private final PollutantRepository pollutantRepository;
     private final CleanAirChallengeRepository cleanAirChallengeRepository;
     private final MonitoringStationRepository monitoringStationRepository;
-    private final AqiReadingRepository aqiReadingRepository;
-    private final UserRepository userRepository;
-    private final PasswordEncoder passwordEncoder;
 
     @Override
     @Transactional
     public void run(String... args) {
-        log.info("Checking SQLite database baseline seed data...");
+        log.info("Checking SQLite database reference catalog...");
         seedCities();
         seedPollutants();
         seedChallenges();
-        seedUsers();
-        seedStationsAndReadings();
-        log.info("SQLite baseline data verification completed.");
+        seedReferenceStations();
+        log.info("SQLite reference catalog ready (zero predefined users).");
     }
 
     private void seedCities() {
@@ -181,43 +178,19 @@ public class DataInitializer implements CommandLineRunner {
         log.info("Seeded {} clean-air gamification challenges.", challenges.size());
     }
 
-    private void seedUsers() {
-        if (!userRepository.existsByEmail("admin@saanssaathi.org")) {
-            User admin = User.builder()
-                    .email("admin@saanssaathi.org")
-                    .fullName("SaansSaathi Administrator")
-                    .passwordHash(passwordEncoder.encode("Admin@123"))
-                    .role(User.Role.ADMIN)
-                    .isActive(true)
-                    .isVerified(true)
-                    .build();
-            userRepository.save(admin);
-            log.info("Created default system administrator: admin@saanssaathi.org");
-        }
-
-        if (!userRepository.existsByEmail("demo@saanssaathi.org")) {
-            User demo = User.builder()
-                    .email("demo@saanssaathi.org")
-                    .fullName("Rahul Sharma")
-                    .passwordHash(passwordEncoder.encode("Demo@123"))
-                    .role(User.Role.USER)
-                    .isActive(true)
-                    .isVerified(true)
-                    .build();
-            userRepository.save(demo);
-            log.info("Created default demo user: demo@saanssaathi.org");
-        }
-    }
-
-    private void seedStationsAndReadings() {
+    private void seedReferenceStations() {
         if (monitoringStationRepository.count() > 0) return;
 
         City delhi = cityRepository.findByNameIgnoreCase("Delhi").orElse(null);
         City mumbai = cityRepository.findByNameIgnoreCase("Mumbai").orElse(null);
         City pune = cityRepository.findByNameIgnoreCase("Pune").orElse(null);
+        City bengaluru = cityRepository.findByNameIgnoreCase("Bangalore").orElse(null);
+        City jaipur = cityRepository.findByNameIgnoreCase("Jaipur").orElse(null);
+        City lucknow = cityRepository.findByNameIgnoreCase("Lucknow").orElse(null);
+        City kolkata = cityRepository.findByNameIgnoreCase("Kolkata").orElse(null);
 
         if (delhi != null) {
-            MonitoringStation anandVihar = monitoringStationRepository.save(MonitoringStation.builder()
+            monitoringStationRepository.save(MonitoringStation.builder()
                     .name("Anand Vihar, Delhi - DPCC")
                     .areaName("Anand Vihar")
                     .city(delhi)
@@ -228,16 +201,7 @@ public class DataInitializer implements CommandLineRunner {
                     .isActive(true)
                     .build());
 
-            aqiReadingRepository.save(AqiReading.builder()
-                    .station(anandVihar)
-                    .aqiValue(342)
-                    .aqiCategory(AqiReading.Category.VERY_POOR)
-                    .dominantPollutant("PM2.5")
-                    .source("CPCB_STATION")
-                    .measuredAt(LocalDateTime.now().minusMinutes(15))
-                    .build());
-
-            MonitoringStation rkPuram = monitoringStationRepository.save(MonitoringStation.builder()
+            monitoringStationRepository.save(MonitoringStation.builder()
                     .name("R K Puram, Delhi - DPCC")
                     .areaName("R K Puram")
                     .city(delhi)
@@ -247,20 +211,11 @@ public class DataInitializer implements CommandLineRunner {
                     .openaqId("DEL-RKP-02")
                     .isActive(true)
                     .build());
-
-            aqiReadingRepository.save(AqiReading.builder()
-                    .station(rkPuram)
-                    .aqiValue(285)
-                    .aqiCategory(AqiReading.Category.POOR)
-                    .dominantPollutant("PM2.5")
-                    .source("CPCB_STATION")
-                    .measuredAt(LocalDateTime.now().minusMinutes(20))
-                    .build());
         }
 
         if (mumbai != null) {
-            MonitoringStation bandra = monitoringStationRepository.save(MonitoringStation.builder()
-                    .name("Bandra, Mumbai - MPCB")
+            monitoringStationRepository.save(MonitoringStation.builder()
+                    .name("Bandra Kurla Complex, Mumbai - MPCB")
                     .areaName("Bandra")
                     .city(mumbai)
                     .latitude(19.0596)
@@ -269,19 +224,10 @@ public class DataInitializer implements CommandLineRunner {
                     .openaqId("MUM-BAN-01")
                     .isActive(true)
                     .build());
-
-            aqiReadingRepository.save(AqiReading.builder()
-                    .station(bandra)
-                    .aqiValue(162)
-                    .aqiCategory(AqiReading.Category.MODERATE)
-                    .dominantPollutant("PM10")
-                    .source("CPCB_STATION")
-                    .measuredAt(LocalDateTime.now().minusMinutes(25))
-                    .build());
         }
 
         if (pune != null) {
-            MonitoringStation shivajinagar = monitoringStationRepository.save(MonitoringStation.builder()
+            monitoringStationRepository.save(MonitoringStation.builder()
                     .name("Shivajinagar, Pune - IITM SAFAR")
                     .areaName("Shivajinagar")
                     .city(pune)
@@ -291,17 +237,60 @@ public class DataInitializer implements CommandLineRunner {
                     .openaqId("PUN-SHV-01")
                     .isActive(true)
                     .build());
+        }
 
-            aqiReadingRepository.save(AqiReading.builder()
-                    .station(shivajinagar)
-                    .aqiValue(145)
-                    .aqiCategory(AqiReading.Category.MODERATE)
-                    .dominantPollutant("PM2.5")
-                    .source("SAFAR_STATION")
-                    .measuredAt(LocalDateTime.now().minusMinutes(10))
+        if (bengaluru != null) {
+            monitoringStationRepository.save(MonitoringStation.builder()
+                    .name("BTM Layout, Bengaluru - KSPCB")
+                    .areaName("BTM Layout")
+                    .city(bengaluru)
+                    .latitude(12.9166)
+                    .longitude(77.6101)
+                    .provider("CPCB / KSPCB")
+                    .openaqId("BLR-BTM-01")
+                    .isActive(true)
                     .build());
         }
 
-        log.info("Seeded initial monitoring stations and CPCB live telemetry records.");
+        if (jaipur != null) {
+            monitoringStationRepository.save(MonitoringStation.builder()
+                    .name("Police Commissionerate, Jaipur - RSPCB")
+                    .areaName("MI Road")
+                    .city(jaipur)
+                    .latitude(26.9124)
+                    .longitude(75.7873)
+                    .provider("CPCB / RSPCB")
+                    .openaqId("JAI-PC-01")
+                    .isActive(true)
+                    .build());
+        }
+
+        if (lucknow != null) {
+            monitoringStationRepository.save(MonitoringStation.builder()
+                    .name("Lalbagh, Lucknow - UPPCB")
+                    .areaName("Lalbagh")
+                    .city(lucknow)
+                    .latitude(26.8467)
+                    .longitude(80.9462)
+                    .provider("CPCB / UPPCB")
+                    .openaqId("LKO-LB-01")
+                    .isActive(true)
+                    .build());
+        }
+
+        if (kolkata != null) {
+            monitoringStationRepository.save(MonitoringStation.builder()
+                    .name("Victoria Memorial, Kolkata - WBPCB")
+                    .areaName("Maidan")
+                    .city(kolkata)
+                    .latitude(22.5448)
+                    .longitude(88.3426)
+                    .provider("CPCB / WBPCB")
+                    .openaqId("CCU-VM-01")
+                    .isActive(true)
+                    .build());
+        }
+
+        log.info("Registered public monitoring station coordinates.");
     }
 }

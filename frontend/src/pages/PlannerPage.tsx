@@ -21,11 +21,14 @@ import { DailyScheduleTimeline } from '@/components/planner/DailyScheduleTimelin
 import { CustomActivityModal } from '@/components/planner/CustomActivityModal'
 import BackButton from '@/components/common/BackButton'
 import { WeeklyOverview } from '@/components/planner/WeeklyOverview'
+import { locationApi } from '@/api/locationApi'
+import { airQualityApi } from '@/api/airQualityApi'
 
 export default function PlannerPage() {
   const [activeTab, setActiveTab] = useState<'daily' | 'weekly' | 'timing'>('daily')
   const [routine, setRoutine] = useState<DailyRoutine | null>(null)
   const [weeklyData, setWeeklyData] = useState<WeeklyOverviewData | null>(null)
+  const [liveAqi, setLiveAqi] = useState<number | undefined>(undefined)
   const [isLoading, setIsLoading] = useState(true)
   const [isRegenerating, setIsRegenerating] = useState(false)
   const [isModalOpen, setIsModalOpen] = useState(false)
@@ -37,8 +40,24 @@ export default function PlannerPage() {
   const loadData = async () => {
     setIsLoading(true)
     try {
+      let currentAqi: number | undefined = undefined
+      const locs = await locationApi.getLocations().catch(() => [])
+      const primary = locs.find((l) => l.primary || l.isPrimary) || locs[0]
+      if (primary) {
+        const aq = await airQualityApi.getCurrent({
+          city: primary.name,
+          lat: primary.latitude,
+          lng: primary.longitude,
+        }).catch(() => null)
+        if (aq?.aqi !== undefined) currentAqi = aq.aqi
+      } else {
+        const aq = await airQualityApi.getCurrent().catch(() => null)
+        if (aq?.aqi !== undefined) currentAqi = aq.aqi
+      }
+      setLiveAqi(currentAqi)
+
       const [todayRes, weekRes] = await Promise.all([
-        plannerApi.getTodayRoutine().catch(() => null),
+        plannerApi.getTodayRoutine(currentAqi).catch(() => null),
         plannerApi.getWeeklyOverview().catch(() => null),
       ])
 
@@ -54,9 +73,9 @@ export default function PlannerPage() {
   const handleRegenerate = async () => {
     setIsRegenerating(true)
     try {
-      const updated = await plannerApi.generateRoutine()
+      const updated = await plannerApi.generateRoutine(undefined, liveAqi)
       setRoutine(updated)
-      toast.success('Routine regenerated with latest telemetry!')
+      toast.success('Routine regenerated with latest live telemetry!')
     } catch (err) {
       console.error('Failed to regenerate routine', err)
       toast.error('Failed to regenerate routine')
@@ -218,14 +237,25 @@ export default function PlannerPage() {
       {/* TAB 3: Inversion Timing Guide */}
       {activeTab === 'timing' && (
         <div className="space-y-6 animate-fade-in">
-          <div className="bg-card border border-border rounded-3xl p-6 sm:p-7 shadow-sm space-y-4">
-            <h2 className="text-lg font-bold text-foreground flex items-center gap-2">
-              <Sun className="w-5 h-5 text-amber-500" />
-              The Science of Diurnal Smog Cycles in Indian Cities
-            </h2>
-            <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-              In urban India (Delhi NCR, Kanpur, Patna, Lucknow, Pune), winter pollution follows a sharp, predictable diurnal rhythm governed by atmospheric boundary layer dynamics:
-            </p>
+          <div className="bg-card border border-border rounded-3xl p-6 sm:p-7 shadow-sm space-y-5">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+              <div className="lg:col-span-7 space-y-3">
+                <h2 className="text-lg font-bold text-foreground flex items-center gap-2">
+                  <Sun className="w-5 h-5 text-amber-500" />
+                  The Science of Diurnal Smog Cycles in Indian Cities
+                </h2>
+                <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                  In urban India, winter pollution follows a sharp, predictable diurnal rhythm governed by atmospheric boundary layer dynamics. Shifting activities to midday solar dispersion significantly lowers inhaled particulate dose.
+                </p>
+              </div>
+              <div className="lg:col-span-5 rounded-2xl overflow-hidden border border-border shadow-xs">
+                <img
+                  src="/images/poster-inversion-smog.jpg"
+                  alt="Morning Thermal Inversion vs Midday Dispersion"
+                  className="w-full h-44 object-cover"
+                />
+              </div>
+            </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
               <div className="p-4 rounded-2xl bg-red-50/50 dark:bg-red-950/20 border border-red-200 dark:border-red-900 space-y-2">

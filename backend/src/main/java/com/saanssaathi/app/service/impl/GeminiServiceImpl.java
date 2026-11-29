@@ -1,6 +1,7 @@
 package com.saanssaathi.app.service.impl;
 
 import com.saanssaathi.app.exception.ResourceNotFoundException;
+import com.saanssaathi.app.integration.AirQualityIntegrationService;
 import com.saanssaathi.app.model.dto.request.ChatMessageRequest;
 import com.saanssaathi.app.model.dto.response.AqiExplanationResponse;
 import com.saanssaathi.app.model.dto.response.ChatMessageResponse;
@@ -10,6 +11,7 @@ import com.saanssaathi.app.repository.*;
 import com.saanssaathi.app.service.GeminiService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
@@ -32,6 +34,21 @@ public class GeminiServiceImpl implements GeminiService {
     private final FamilyGroupRepository familyGroupRepository;
     private final IndoorAssessmentRepository assessmentRepository;
 
+    @Autowired(required = false)
+    private UserLocationRepository userLocationRepository;
+
+    @Autowired(required = false)
+    private AirQualityIntegrationService airQualityIntegrationService;
+
+    @Value("${chat.api.key:}")
+    private String chatApiKey;
+
+    @Value("${chat.api.url:https://api.groq.com/openai/v1/chat/completions}")
+    private String chatApiUrl;
+
+    @Value("${chat.api.model:openai/gpt-oss-120b}")
+    private String chatModel;
+
     @Value("${gemini.api.key:}")
     private String geminiApiKey;
 
@@ -39,7 +56,40 @@ public class GeminiServiceImpl implements GeminiService {
     private String geminiModel;
 
     private static final String MEDICAL_DISCLAIMER =
-            "⚠️ Medical Disclaimer: For air quality awareness and precautionary guidance only. Not medical advice. Never alter prescribed respiratory or cardiac medications without consulting a qualified physician.";
+            "⚠️ Guidance Disclaimer: For air quality awareness and precautionary guidance only. Not medical advice. Never alter prescribed respiratory or cardiac medications without consulting a qualified physician.";
+
+    private static final String SYSTEM_PROMPT = """
+            You are SaansSaathi Air Assistant, a senior urban air quality specialist and environmental health advisor.
+            You provide evidence-based, scientifically rigorous, objective, calm, and actionable advice tailored for Indian urban smog mitigation.
+
+            DOMAIN KNOWLEDGE & REGULATORY STANDARDS:
+            1. Ground all air quality indices in Central Pollution Control Board (CPCB) NAQI scale:
+               - 0–50: Good (Minimal impact)
+               - 51–100: Satisfactory (Minor breathing discomfort to sensitive people)
+               - 101–200: Moderate (Breathing discomfort to people with lung/heart disease, children, older adults)
+               - 201–300: Poor (Breathing discomfort to most people on prolonged exposure)
+               - 301–400: Very Poor (Respiratory illness on prolonged exposure)
+               - 401–500: Severe (Affects healthy people, seriously impacts those with existing diseases)
+            2. Incorporate WHO Air Quality Guidelines (2021) and Indian meteorological context:
+               - Winter diurnal temperature inversion: Calm winds (<1.5 m/s) and cold ground layers trap PM2.5/PM10 between 06:00–10:00 AM and after 17:30 PM.
+               - Recommended cross-ventilation window: 13:00–15:30 PM when surface warming facilitates vertical atmospheric mixing.
+            3. Indoor Source Control:
+               - Emphasize source elimination: agarbatti, dhoop, chemical mosquito coils, unvented biomass cooking generate extreme PM2.5 levels.
+               - True HEPA H13 filtration, sealed Clean Air Rooms, wet mopping (pocha) over dry sweeping.
+               - PPE: Snug-fitting N95/FFP2 respirators with sealed nose clip (cloth or surgical masks are insufficient against PM2.5).
+
+            CLINICAL SAFETY GUARDRAILS (CRITICAL):
+            - You are an environmental specialist, NOT a medical doctor.
+            - NEVER diagnose clinical conditions or interpret diagnostic tests.
+            - NEVER prescribe, change, or recommend stopping medications (inhalers, bronchodilators, steroids, cardiac medicines).
+            - EMERGENCY RED FLAGS: For acute respiratory distress, severe persistent wheezing unresponsive to prescribed inhalers, chest pain/tightness, cyanosis (bluish tint on lips/nails), or altered mental state, direct user immediately to emergency medical care or emergency services (112 / 102).
+
+            STRICT PRIVACY & IDENTITY GUIDELINES:
+            - Introduce yourself and answer exclusively as SaansSaathi Air Assistant.
+            - NEVER mention Groq, OpenAI, Gemini, Llama, ChatGPT, Anthropic, or any LLM/AI model or company.
+            - NEVER refer to yourself as an artificial intelligence or large language model.
+            - Always provide structured, precise, professional, and well-formatted answers with clear bullet points.
+            """;
 
     private final RestClient restClient = RestClient.create();
 
@@ -73,20 +123,20 @@ public class GeminiServiceImpl implements GeminiService {
         // Build context from family profiles & home assessment
         String context = buildUserContext(userId, request.getCurrentAqi(), request.getCity());
 
-        // Generate response with Gemini API or intelligent expert fallback
-        String aiReply = callGeminiOrFallback(request.getMessage(), context);
+        // Generate response with Chat API or resilient expert fallback
+        String reply = callChatOrFallback(request.getMessage(), context);
 
         // Ensure disclaimer is appended if missing
-        if (!aiReply.contains("Disclaimer")) {
-            aiReply = aiReply + "\n\n" + MEDICAL_DISCLAIMER;
+        if (!reply.contains("Disclaimer")) {
+            reply = reply + "\n\n" + MEDICAL_DISCLAIMER;
         }
 
         // Save ASSISTANT message
         ChatMessage assistantMsg = ChatMessage.builder()
                 .session(session)
                 .role(ChatMessage.MessageRole.ASSISTANT)
-                .content(aiReply)
-                .tokensUsed(aiReply.length() / 4)
+                .content(reply)
+                .tokensUsed(reply.length() / 4)
                 .build();
         ChatMessage savedAssistantMsg = messageRepository.save(assistantMsg);
 
@@ -112,7 +162,7 @@ public class GeminiServiceImpl implements GeminiService {
 
         ChatSession session = sessionRepository.save(ChatSession.builder()
                 .user(user)
-                .title(title != null && !title.isBlank() ? title : "New Air Quality Chat")
+                .title(title != null && !title.isBlank() ? title : "New Air Quality Consultation")
                 .build());
 
         return mapToSessionResponse(session);
@@ -156,20 +206,21 @@ public class GeminiServiceImpl implements GeminiService {
     public String generateIndoorPlanAI(Long userId) {
         Optional<IndoorAssessment> assessOpt = assessmentRepository.findTopByUserIdOrderByCreatedAtDesc(userId);
         if (assessOpt.isEmpty()) {
-            return "Please complete the Home Assessment first so SaansSaathi AI can evaluate your specific ventilation layout and cooking emission sources.";
+            return "Please complete the Home Assessment first so SaansSaathi can evaluate your specific ventilation layout and cooking emission sources.";
         }
         IndoorAssessment a = assessOpt.get();
         String prompt = String.format("Generate a customized 4-step indoor air purification and source control protocol for a home with %d rooms, %d windows, cooking fuel %s, air purifier: %s, exhaust fan: %s, incense: %s, mosquito coil: %s, budget: ₹%d.",
                 a.getRoomCount(), a.getWindowCount(), a.getCookingFuel(), a.getHasAirPurifier(), a.getHasExhaustFan(), a.getUsesIncense(), a.getUsesMosquitoCoil(), a.getBudgetRupees());
-        return callGeminiOrFallback(prompt, "System: Indian indoor air quality specialist. Grounded in CPCB & EPA science.");
+        return callChatOrFallback(prompt, "System: Indian indoor air quality specialist. Grounded in CPCB & EPA science.");
     }
 
     @Override
     public String generateFamilyRecommendationsAI(Long userId, Integer aqi) {
-        int targetAqi = aqi != null ? aqi : 285;
+        Integer targetAqi = resolveLiveAqi(userId, aqi, null);
         String context = buildUserContext(userId, targetAqi, null);
-        String prompt = "Generate a comprehensive family air defense strategy for today's AQI: " + targetAqi + ". Include specific rules for kids, elderly members, and working commuters.";
-        return callGeminiOrFallback(prompt, context);
+        String aqiDesc = targetAqi != null ? ("today's AQI: " + targetAqi) : "the family's pinned residence telemetry";
+        String prompt = "Generate a comprehensive family air defense strategy for " + aqiDesc + ". Include specific rules for kids, elderly members, and working commuters.";
+        return callChatOrFallback(prompt, context);
     }
 
     @Override
@@ -249,9 +300,14 @@ public class GeminiServiceImpl implements GeminiService {
     }
 
     private String buildUserContext(Long userId, Integer aqi, String city) {
+        Integer resolvedAqi = resolveLiveAqi(userId, aqi, city);
         StringBuilder sb = new StringBuilder();
         sb.append("Current Location AQI Context: ");
-        sb.append(aqi != null ? aqi : 285).append(" (Indian CPCB Scale). ");
+        if (resolvedAqi != null && resolvedAqi > 0) {
+            sb.append(resolvedAqi).append(" (Indian CPCB Scale). ");
+        } else {
+            sb.append("Live telemetry pending (no station reading attached yet). ");
+        }
         if (city != null && !city.isBlank()) {
             sb.append("City: ").append(city).append(". ");
         }
@@ -286,15 +342,94 @@ public class GeminiServiceImpl implements GeminiService {
         return sb.toString();
     }
 
-    private String callGeminiOrFallback(String prompt, String context) {
+    private Integer resolveLiveAqi(Long userId, Integer suppliedAqi, String city) {
+        if (suppliedAqi != null && suppliedAqi > 0) {
+            return suppliedAqi;
+        }
+        if (airQualityIntegrationService == null) {
+            return suppliedAqi;
+        }
+        try {
+            if (city != null && !city.isBlank()) {
+                AirQualityIntegrationService.GeoLocation geo = airQualityIntegrationService.geocodeCity(city);
+                if (geo != null) {
+                    AirQualityIntegrationService.LiveAirQualityData live =
+                            airQualityIntegrationService.fetchLiveAirQuality(geo.getLatitude(), geo.getLongitude());
+                    if (live != null && live.isLive() && live.getAqi() > 0) {
+                        return live.getAqi();
+                    }
+                }
+            }
+            if (userLocationRepository != null && userId != null) {
+                Optional<UserLocation> locOpt = userLocationRepository.findByUserIdAndIsPrimaryTrue(userId);
+                if (locOpt.isEmpty()) {
+                    List<UserLocation> locs = userLocationRepository.findByUserId(userId);
+                    if (!locs.isEmpty()) locOpt = Optional.of(locs.get(0));
+                }
+                if (locOpt.isPresent() && locOpt.get().getLatitude() != null && locOpt.get().getLongitude() != null) {
+                    AirQualityIntegrationService.LiveAirQualityData live =
+                            airQualityIntegrationService.fetchLiveAirQuality(
+                                    locOpt.get().getLatitude(), locOpt.get().getLongitude());
+                    if (live != null && live.isLive() && live.getAqi() > 0) {
+                        return live.getAqi();
+                    }
+                }
+            }
+        } catch (Exception e) {
+            log.debug("Could not resolve live AQI in advisor context: {}", e.getMessage());
+        }
+        return suppliedAqi;
+    }
+
+    private String callChatOrFallback(String prompt, String context) {
+        // 1. Primary: Configured Chat API
+        if (chatApiKey != null && !chatApiKey.isBlank() && !chatApiKey.equalsIgnoreCase("your_api_key_here")) {
+            try {
+                String systemContent = SYSTEM_PROMPT;
+                if (context != null && !context.isBlank()) {
+                    systemContent = systemContent + "\n\nUser Context:\n" + context;
+                }
+
+                Map<String, Object> requestBody = Map.of(
+                        "model", (chatModel != null && !chatModel.isBlank()) ? chatModel : "openai/gpt-oss-120b",
+                        "messages", List.of(
+                                Map.of("role", "system", "content", systemContent),
+                                Map.of("role", "user", "content", prompt)
+                        ),
+                        "temperature", 0.3,
+                        "max_tokens", 1024
+                );
+
+                Map response = restClient.post()
+                        .uri(chatApiUrl)
+                        .header("Authorization", "Bearer " + chatApiKey.trim())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body(requestBody)
+                        .retrieve()
+                        .body(Map.class);
+
+                if (response != null && response.containsKey("choices")) {
+                    List choices = (List) response.get("choices");
+                    if (!choices.isEmpty()) {
+                        Map firstChoice = (Map) choices.get(0);
+                        Map message = (Map) firstChoice.get("message");
+                        if (message != null && message.containsKey("content")) {
+                            String content = (String) message.get("content");
+                            if (content != null && !content.isBlank()) {
+                                return sanitizeResponse(content);
+                            }
+                        }
+                    }
+                }
+            } catch (Exception e) {
+                log.warn("Chat API call failed: {}. Trying fallback mechanism.", e.getMessage());
+            }
+        }
+
+        // 2. Secondary Fallback: Gemini API if key is present
         if (geminiApiKey != null && !geminiApiKey.isBlank() && !geminiApiKey.equalsIgnoreCase("your_gemini_api_key_here")) {
             try {
-                String systemInstruction = "You are SaansSaathi AI – an expert Urban Air Quality & Family Health Protection Companion specializing in Indian winter smog and domestic air quality.\n" +
-                        "CRITICAL MEDICAL GUARDRAILS:\n" +
-                        "1. Do not diagnose medical conditions or alter prescribed medications.\n" +
-                        "2. Urge clinical consultation for acute breathlessness or chest pain.\n" +
-                        "3. Do not invent fake sensor numbers. Ground recommendations in CPCB guidance.\n" +
-                        "4. Context: " + context;
+                String systemInstruction = SYSTEM_PROMPT + "\n\nUser Context: " + context;
 
                 Map<String, Object> requestBody = Map.of(
                         "contents", List.of(
@@ -333,19 +468,32 @@ public class GeminiServiceImpl implements GeminiService {
                                 Map firstPart = (Map) parts.get(0);
                                 String text = (String) firstPart.get("text");
                                 if (text != null && !text.isBlank()) {
-                                    return text;
+                                    return sanitizeResponse(text);
                                 }
                             }
                         }
                     }
                 }
             } catch (Exception e) {
-                log.warn("Gemini API call failed or timed out: {}. Using expert fallback generator.", e.getMessage());
+                log.warn("Secondary API call failed: {}. Using expert fallback generator.", e.getMessage());
             }
         }
 
-        // Resilient Expert NLP Fallback Generator
+        // 3. Resilient Expert Fallback Generator
         return generateExpertFallback(prompt, context);
+    }
+
+    private String sanitizeResponse(String text) {
+        if (text == null) return "";
+        return text
+                .replaceAll("(?i)\\b(as an ai language model|as an ai assistant|as an ai|as an artificial intelligence)\\b,?", "As your SaansSaathi Air Assistant,")
+                .replaceAll("(?i)\\bgroq\\b", "SaansSaathi")
+                .replaceAll("(?i)\\bopenai\\b", "SaansSaathi")
+                .replaceAll("(?i)\\bgemini\\b", "SaansSaathi")
+                .replaceAll("(?i)\\bchatgpt\\b", "SaansSaathi")
+                .replaceAll("(?i)\\bllama-?[0-9.]*\\b", "SaansSaathi Engine")
+                .replaceAll("(?i)\\bllm\\b", "assistant")
+                .trim();
     }
 
     private String generateExpertFallback(String prompt, String context) {
@@ -403,7 +551,7 @@ public class GeminiServiceImpl implements GeminiService {
         if (clean.length() > 35) {
             clean = clean.substring(0, 35) + "...";
         }
-        return clean.isEmpty() ? "Air Quality Chat" : clean;
+        return clean.isEmpty() ? "Air Quality Consultation" : clean;
     }
 
     private ChatSessionResponse mapToSessionResponse(ChatSession session) {

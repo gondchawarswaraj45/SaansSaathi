@@ -7,37 +7,51 @@ interface AuthState {
   token: string | null
   refreshToken: string | null
   isAuthenticated: boolean
-  setAuth: (user: User, token: string, refreshToken?: string) => void
+  needsOnboarding: boolean
+  setAuth: (user: User, token: string, refreshToken?: string, needsOnboarding?: boolean) => void
+  completeOnboarding: () => void
   logout: () => void
   updateUser: (user: Partial<User>) => void
 }
 
+const hasValidJwt = (token: string | null | undefined): token is string =>
+  typeof token === 'string' && token.split('.').length === 3 && !token.startsWith('demo-')
+
 export const useAuthStore = create<AuthState>()(
   persist(
     (set) => ({
-      user: {
-        id: 1,
-        email: 'user@saanssaathi.in',
-        fullName: 'Rahul Sharma',
-        role: 'USER',
-        isVerified: true,
-      },
-      token: 'demo-token',
+      user: null,
+      token: null,
       refreshToken: null,
-      isAuthenticated: true, // Enabled demo mode for seamless initial viewing
-      setAuth: (user, token, refreshToken) =>
+      isAuthenticated: false,
+      needsOnboarding: false,
+      setAuth: (user, token, refreshToken, needsOnboarding = false) => {
+        if (!token || token.startsWith('demo-')) {
+          set({
+            user: null,
+            token: null,
+            refreshToken: null,
+            isAuthenticated: false,
+            needsOnboarding: false,
+          })
+          return
+        }
         set({
           user,
           token,
           refreshToken: refreshToken || null,
           isAuthenticated: true,
-        }),
+          needsOnboarding,
+        })
+      },
+      completeOnboarding: () => set({ needsOnboarding: false }),
       logout: () =>
         set({
           user: null,
           token: null,
           refreshToken: null,
           isAuthenticated: false,
+          needsOnboarding: false,
         }),
       updateUser: (updated) =>
         set((state) => ({
@@ -46,6 +60,11 @@ export const useAuthStore = create<AuthState>()(
     }),
     {
       name: 'saanssaathi-auth',
+      onRehydrateStorage: () => (state) => {
+        if (state && !hasValidJwt(state.token)) {
+          state.logout()
+        }
+      },
     }
   )
 )

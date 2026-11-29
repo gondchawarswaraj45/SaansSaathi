@@ -33,6 +33,12 @@ spring:
       access-token-expiration: 3600000      # 1 hour
       refresh-token-expiration: 604800000   # 7 days
 
+chat:
+  api:
+    key: ${CHAT_API_KEY:}
+    url: ${CHAT_API_URL:https://api.groq.com/openai/v1/chat/completions}
+    model: ${CHAT_API_MODEL:openai/gpt-oss-120b}
+
 cors:
   allowed-origins: ${FRONTEND_URL:https://saanssaathi.vercel.app,http://localhost:5173}
 

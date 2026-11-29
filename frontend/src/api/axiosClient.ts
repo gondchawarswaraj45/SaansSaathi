@@ -11,11 +11,20 @@ export const axiosClient = axios.create({
   timeout: 15000,
 })
 
+const isValidJwtFormat = (token: string | null): token is string =>
+  typeof token === 'string' && token.split('.').length === 3 && !token.startsWith('demo-')
+
 // Attach JWT access token to requests
 axiosClient.interceptors.request.use((config) => {
   const token = useAuthStore.getState().token
-  if (token && config.headers) {
-    config.headers.Authorization = `Bearer ${token}`
+  if (token) {
+    if (isValidJwtFormat(token)) {
+      if (config.headers) {
+        config.headers.Authorization = `Bearer ${token}`
+      }
+    } else {
+      useAuthStore.getState().logout()
+    }
   }
   return config
 })
@@ -25,7 +34,7 @@ axiosClient.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401) {
-      // Clear token and redirect to login if session expires
+      // Clear stale/expired session without breaking public pages
       useAuthStore.getState().logout()
     }
     return Promise.reject(error)

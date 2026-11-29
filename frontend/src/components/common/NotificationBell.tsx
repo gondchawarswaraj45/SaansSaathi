@@ -19,30 +19,12 @@ export default function NotificationBell() {
       if (count > 0 || isOpen) {
         const recent = await notificationApi.getRecentUnread()
         setRecentNotifications(recent || [])
+      } else {
+        setRecentNotifications([])
       }
     } catch {
-      // Graceful fallback for mock mode
-      setUnreadCount(2)
-      setRecentNotifications([
-        {
-          id: 1,
-          type: 'AQI_ALERT',
-          title: '🚨 AQI Alert: Delhi reached 318 (Very Poor)',
-          message: 'Current air quality crossed your threshold of 200. Avoid outdoor exertion.',
-          isRead: false,
-          actionUrl: '/dashboard',
-          createdAt: new Date().toISOString(),
-        },
-        {
-          id: 2,
-          type: 'MORNING_BRIEFING',
-          title: '☀️ Morning Air Quality Briefing',
-          message: 'Ground inversion smog active until 10:30 AM. Optimal outdoor window: 1:00 PM – 3:30 PM.',
-          isRead: false,
-          actionUrl: '/planner',
-          createdAt: new Date(Date.now() - 3600000).toISOString(),
-        },
-      ])
+      setUnreadCount(0)
+      setRecentNotifications([])
     }
   }
 

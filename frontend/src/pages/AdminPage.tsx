@@ -23,94 +23,19 @@ import BackButton from '@/components/common/BackButton'
 
 export default function AdminPage() {
   const [stats, setStats] = useState<AdminStats>({
-    totalUsers: 142,
-    activeUsers: 128,
-    totalFamilyMembers: 365,
-    totalIndoorAssessments: 94,
-    totalMonitoringStations: 52,
-    totalCitiesCovered: 30,
-    totalChallenges: 10,
-    systemUptimeHours: 744,
+    totalUsers: 0,
+    activeUsers: 0,
+    totalFamilyMembers: 0,
+    totalIndoorAssessments: 0,
+    totalMonitoringStations: 0,
+    totalCitiesCovered: 0,
+    totalChallenges: 0,
+    systemUptimeHours: 0,
   })
 
-  const [apiHealth, setApiHealth] = useState<ApiHealth[]>([
-    {
-      serviceName: 'OpenAQ API v3 / CPCB Network',
-      status: 'UP',
-      latencyMs: 118,
-      details: 'Telemetry ingestion polling active across 30 cities (rate limit 52/60 req/min)',
-      lastChecked: new Date().toISOString(),
-    },
-    {
-      serviceName: 'Open-Meteo Weather API',
-      status: 'UP',
-      latencyMs: 82,
-      details: 'Boundary layer & wind velocity sync operational',
-      lastChecked: new Date().toISOString(),
-    },
-    {
-      serviceName: 'Google Gemini 1.5 Flash AI',
-      status: 'UP',
-      latencyMs: 395,
-      details: 'Conversational copilot online with medical triage boundaries active',
-      lastChecked: new Date().toISOString(),
-    },
-    {
-      serviceName: 'MySQL 8.0 Primary Store',
-      status: 'UP',
-      latencyMs: 3,
-      details: 'Flyway migrations V1 & V2 applied, Hikari connection pool healthy',
-      lastChecked: new Date().toISOString(),
-    },
-  ])
+  const [apiHealth, setApiHealth] = useState<ApiHealth[]>([])
 
-  const [users, setUsers] = useState<AdminUser[]>([
-    {
-      id: 1,
-      email: 'admin@saanssaathi.in',
-      fullName: 'SaansSaathi Admin',
-      role: 'ADMIN',
-      active: true,
-      verified: true,
-      createdAt: '2026-11-01T09:00:00Z',
-    },
-    {
-      id: 2,
-      email: 'aarav.sharma@example.com',
-      fullName: 'Aarav Sharma (Delhi Family)',
-      role: 'USER',
-      active: true,
-      verified: true,
-      createdAt: '2026-11-05T14:20:00Z',
-    },
-    {
-      id: 3,
-      email: 'priya.patil@example.com',
-      fullName: 'Priya Patil (Pune Family)',
-      role: 'USER',
-      active: true,
-      verified: true,
-      createdAt: '2026-11-10T11:45:00Z',
-    },
-    {
-      id: 4,
-      email: 'rohit.verma@example.com',
-      fullName: 'Rohit Verma (Jaipur Family)',
-      role: 'USER',
-      active: true,
-      verified: true,
-      createdAt: '2026-11-12T16:10:00Z',
-    },
-    {
-      id: 5,
-      email: 'vikram.singh@example.com',
-      fullName: 'Vikram Singh (Mumbai Family)',
-      role: 'USER',
-      active: false,
-      verified: true,
-      createdAt: '2026-11-14T18:30:00Z',
-    },
-  ])
+  const [users, setUsers] = useState<AdminUser[]>([])
 
   const [userSearch, setUserSearch] = useState('')
   const [loading, setLoading] = useState(false)

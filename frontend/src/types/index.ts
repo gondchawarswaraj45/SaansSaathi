@@ -12,6 +12,7 @@ export interface FamilyMember {
   id: number
   name: string
   ageGroup: 'CHILD' | 'ADULT' | 'SENIOR'
+  birthYear?: number
   sensitiveCategory: 'NONE' | 'RESPIRATORY' | 'CARDIOVASCULAR' | 'BOTH'
   dailyOutdoorHours: number
   workScheduleStart?: string

@@ -28,7 +28,7 @@ export default function ChallengesPage() {
   const [activeParticipants, setActiveParticipants] = useState<ChallengeParticipant[]>([])
   const [completedParticipants, setCompletedParticipants] = useState<ChallengeParticipant[]>([])
   const [badges, setBadges] = useState<UserBadge[]>([])
-  const [totalPoints, setTotalPoints] = useState<number>(45)
+  const [totalPoints, setTotalPoints] = useState<number>(0)
   const [loading, setLoading] = useState(true)
 
   const [activeTab, setActiveTab] = useState<'ALL' | 'ACTIVE' | 'BADGES' | 'COMPLETED'>('ALL')
@@ -44,28 +44,18 @@ export default function ChallengesPage() {
         challengeApi.getTotalPoints(),
       ])
 
-      if (allCh && allCh.length > 0) {
-        setChallenges(allCh)
-      } else {
-        // Fallback default challenges
-        setChallenges(getFallbackChallenges())
-      }
+      setChallenges(allCh || [])
 
       if (myCh) {
         setActiveParticipants(myCh.active || [])
         setCompletedParticipants(myCh.completed || [])
       }
-      if (userBadges && userBadges.length > 0) {
-        setBadges(userBadges)
-      } else {
-        setBadges(getFallbackBadges())
-      }
+      setBadges(userBadges || [])
       if (points !== undefined) {
         setTotalPoints(points)
       }
     } catch {
-      setChallenges(getFallbackChallenges())
-      setBadges(getFallbackBadges())
+      toast.error('Failed to load challenges from server.')
     } finally {
       setLoading(false)
     }
@@ -468,146 +458,4 @@ export default function ChallengesPage() {
       )}
     </div>
   )
-}
-
-function getFallbackChallenges(): CleanAirChallenge[] {
-  return [
-    {
-      id: 1,
-      title: '7-Day Public Transport Challenge',
-      description: 'Use public transport (bus, metro, auto) instead of private vehicle for all commute trips this week.',
-      category: 'TRANSPORT',
-      durationDays: 7,
-      pointsReward: 15,
-      isActive: true,
-      isJoined: true,
-      daysCompleted: 4,
-      currentProgress: 57,
-      isCompleted: false,
-    },
-    {
-      id: 2,
-      title: 'Smoke-Free Home Week',
-      description: 'Eliminate all indoor smoke sources for 7 days: no incense, no mosquito coils, no unventilated frying.',
-      category: 'HOME',
-      durationDays: 7,
-      pointsReward: 15,
-      isActive: true,
-      isJoined: true,
-      daysCompleted: 7,
-      currentProgress: 100,
-      isCompleted: true,
-    },
-    {
-      id: 3,
-      title: 'No Car Idling Week',
-      description: 'Turn off your engine whenever waiting more than 30 seconds at traffic signals or school pick-ups.',
-      category: 'TRANSPORT',
-      durationDays: 7,
-      pointsReward: 10,
-      isActive: true,
-      isJoined: false,
-      daysCompleted: 0,
-      currentProgress: 0,
-      isCompleted: false,
-    },
-    {
-      id: 4,
-      title: 'Damp Mop Challenge',
-      description: 'Use damp microfiber mopping instead of dry broom sweeping to avoid resuspending fine PM2.5 dust.',
-      category: 'HOME',
-      durationDays: 7,
-      pointsReward: 10,
-      isActive: true,
-      isJoined: false,
-      daysCompleted: 0,
-      currentProgress: 0,
-      isCompleted: false,
-    },
-    {
-      id: 5,
-      title: 'Indoor Exercise Week',
-      description: 'Replace morning outdoor jogging with indoor yoga or home workout sessions during morning inversion peaks.',
-      category: 'HEALTH',
-      durationDays: 7,
-      pointsReward: 10,
-      isActive: true,
-      isJoined: false,
-      daysCompleted: 0,
-      currentProgress: 0,
-      isCompleted: false,
-    },
-    {
-      id: 6,
-      title: '14-Day Carpool Challenge',
-      description: 'Share your ride with at least one colleague or neighbour for your daily commute for 2 weeks.',
-      category: 'TRANSPORT',
-      durationDays: 14,
-      pointsReward: 25,
-      isActive: true,
-      isJoined: false,
-      daysCompleted: 0,
-      currentProgress: 0,
-      isCompleted: false,
-    },
-  ]
-}
-
-function getFallbackBadges(): UserBadge[] {
-  return [
-    {
-      id: 'FIRST_STEP',
-      name: 'Clean Air Pioneer',
-      description: 'Joined your first community clean-air challenge to reduce personal exposure.',
-      icon: 'Compass',
-      category: 'COMMUNITY',
-      isUnlocked: true,
-      points: 10,
-    },
-    {
-      id: 'METRO_MAESTRO',
-      name: 'Metro Maestro',
-      description: 'Successfully completed a public transport or carpooling challenge.',
-      icon: 'Bus',
-      category: 'TRANSPORT',
-      isUnlocked: false,
-      points: 25,
-    },
-    {
-      id: 'SMOKE_FREE',
-      name: 'Smoke-Free Sanctuary',
-      description: 'Protected household indoor air by eliminating incense, coils, or dry dust.',
-      icon: 'ShieldCheck',
-      category: 'HOME',
-      isUnlocked: true,
-      points: 25,
-    },
-    {
-      id: 'INVERSION_EVADER',
-      name: 'Inversion Evader',
-      description: 'Shifted outdoor activities indoors to protect against ground-level inversion smog.',
-      icon: 'Sun',
-      category: 'HEALTH',
-      isUnlocked: false,
-      points: 20,
-    },
-    {
-      id: 'SEVEN_DAY_STREAK',
-      name: '7-Day Winter Shield',
-      description: 'Maintained 100% compliance across a full 7-day clean air regimen.',
-      icon: 'Flame',
-      category: 'STREAK',
-      isUnlocked: true,
-      points: 30,
-    },
-    {
-      id: 'CENTURION',
-      name: 'Clean Air Champion',
-      description: 'Accumulated 50+ total family clean air and health points.',
-      icon: 'Trophy',
-      category: 'MILESTONE',
-      isUnlocked: false,
-      points: 50,
-    },
-  ]
 }

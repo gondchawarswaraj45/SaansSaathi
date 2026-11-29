@@ -31,7 +31,7 @@ public class PlannerController {
     @Operation(summary = "Get today's scheduled low-emission routine")
     public ResponseEntity<ApiResponse<DailyRoutineResponse>> getTodayRoutine(
             @AuthenticationPrincipal User user,
-            @RequestParam(required = false, defaultValue = "285") Integer aqi) {
+            @RequestParam(required = false) Integer aqi) {
         DailyRoutineResponse response = plannerService.getTodayRoutine(user.getId(), aqi);
         return ResponseEntity.ok(ApiResponse.success(response, "Today's daily routine retrieved"));
     }
@@ -41,7 +41,7 @@ public class PlannerController {
     public ResponseEntity<ApiResponse<DailyRoutineResponse>> generateRoutine(
             @AuthenticationPrincipal User user,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
-            @RequestParam(required = false, defaultValue = "285") Integer aqi) {
+            @RequestParam(required = false) Integer aqi) {
         LocalDate targetDate = date != null ? date : LocalDate.now();
         DailyRoutineResponse response = plannerService.generateRoutineForDate(user.getId(), targetDate, aqi, true);
         return ResponseEntity.status(HttpStatus.CREATED)

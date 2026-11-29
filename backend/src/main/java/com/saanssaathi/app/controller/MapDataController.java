@@ -1,6 +1,8 @@
 package com.saanssaathi.app.controller;
 
 import com.saanssaathi.app.common.ApiResponse;
+import com.saanssaathi.app.exception.ResourceNotFoundException;
+import com.saanssaathi.app.integration.AirQualityIntegrationService;
 import com.saanssaathi.app.model.dto.response.MapPopupDTO;
 import com.saanssaathi.app.model.dto.response.MapStationDTO;
 import com.saanssaathi.app.model.entity.AqiReading;
@@ -12,6 +14,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -30,6 +33,9 @@ public class MapDataController {
     private final AqiReadingRepository aqiReadingRepository;
     private final AqiCalculationService aqiCalculationService;
 
+    @Autowired(required = false)
+    private AirQualityIntegrationService airQualityIntegrationService;
+
     private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("hh:mm a, dd MMM");
 
     @GetMapping("/stations")
@@ -39,9 +45,6 @@ public class MapDataController {
             @RequestParam(required = false) String city) {
 
         List<MonitoringStation> stations = stationRepository.findByIsActiveTrue();
-        if (stations.isEmpty()) {
-            stations = getDefaultSampleStations();
-        }
 
         List<MapStationDTO> result = new ArrayList<>();
         for (MonitoringStation s : stations) {
@@ -51,8 +54,31 @@ public class MapDataController {
                 }
             }
 
-            Optional<AqiReading> latestOpt = aqiReadingRepository.findTopByStationIdOrderByMeasuredAtDesc(s.getId());
-            int aqi = latestOpt.map(AqiReading::getAqiValue).orElseGet(() -> computeDeterministicAqi(s.getName()));
+            AirQualityIntegrationService.LiveAirQualityData live = null;
+            if (airQualityIntegrationService != null) {
+                live = airQualityIntegrationService.fetchLiveAirQuality(s.getLatitude(), s.getLongitude());
+            }
+
+            int aqi;
+            String dominant;
+            double pm25;
+            double pm10;
+
+            if (live != null && live.isLive()) {
+                aqi = live.getAqi();
+                dominant = live.getDominantPollutant();
+                pm25 = live.getPm25();
+                pm10 = live.getPm10();
+            } else {
+                Optional<AqiReading> latestOpt = s.getId() != null
+                        ? aqiReadingRepository.findTopByStationIdOrderByMeasuredAtDesc(s.getId())
+                        : Optional.empty();
+                aqi = latestOpt.map(AqiReading::getAqiValue).orElse(0);
+                dominant = latestOpt.map(AqiReading::getDominantPollutant).orElse("PM2.5");
+                pm25 = 0.0;
+                pm10 = 0.0;
+            }
+
             String category = aqiCalculationService.getCategory(aqi).name();
             String colorHex = getCpcbColor(aqi);
 
@@ -63,14 +89,14 @@ public class MapDataController {
                     .areaName(s.getAreaName() != null ? s.getAreaName() : s.getName())
                     .latitude(s.getLatitude())
                     .longitude(s.getLongitude())
-                    .provider(s.getProvider() != null ? s.getProvider() : "CPCB / OpenAQ")
+                    .provider(s.getProvider() != null ? s.getProvider() : "CPCB / Open-Meteo")
                     .aqi(aqi)
                     .category(category)
                     .colorHex(colorHex)
-                    .dominantPollutant("PM2.5")
-                    .pm25(Math.round(aqi * 0.48 * 10.0) / 10.0)
-                    .pm10(Math.round(aqi * 0.85 * 10.0) / 10.0)
-                    .lastUpdated(LocalDateTime.now().minusMinutes(12).format(TIME_FMT))
+                    .dominantPollutant(dominant)
+                    .pm25(pm25)
+                    .pm10(pm10)
+                    .lastUpdated(LocalDateTime.now().format(TIME_FMT))
                     .build());
         }
 
@@ -80,31 +106,55 @@ public class MapDataController {
     @GetMapping("/stations/{id}/popup")
     @Operation(summary = "Get detailed telemetry popup data for a station pin")
     public ResponseEntity<ApiResponse<MapPopupDTO>> getStationPopup(@PathVariable Long id) {
-        Optional<MonitoringStation> stationOpt = stationRepository.findById(id);
+        MonitoringStation station = stationRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Monitoring station not found with id: " + id));
 
-        String stationName = stationOpt.map(MonitoringStation::getName).orElse("Station " + id);
-        String cityName = stationOpt.flatMap(s -> Optional.ofNullable(s.getCity()).map(c -> c.getName())).orElse("Urban Core");
-        String areaName = stationOpt.map(MonitoringStation::getAreaName).orElse(stationName);
-        double lat = stationOpt.map(MonitoringStation::getLatitude).orElse(28.6139);
-        double lng = stationOpt.map(MonitoringStation::getLongitude).orElse(77.2090);
+        String stationName = station.getName();
+        String cityName = station.getCity() != null ? station.getCity().getName() : stationName;
+        String areaName = station.getAreaName() != null ? station.getAreaName() : stationName;
+        double lat = station.getLatitude();
+        double lng = station.getLongitude();
 
-        int aqi = computeDeterministicAqi(stationName);
+        AirQualityIntegrationService.LiveAirQualityData live = null;
+        if (airQualityIntegrationService != null) {
+            live = airQualityIntegrationService.fetchLiveAirQuality(lat, lng);
+        }
+
+        int aqi;
+        String dominant;
+        Map<String, Object> pollutants = new LinkedHashMap<>();
+
+        if (live != null && live.isLive()) {
+            aqi = live.getAqi();
+            dominant = live.getDominantPollutant();
+            pollutants.put("PM2.5", Map.of("value", live.getPm25(), "unit", "µg/m³", "safeLimit", 60));
+            pollutants.put("PM10", Map.of("value", live.getPm10(), "unit", "µg/m³", "safeLimit", 100));
+            pollutants.put("NO2", Map.of("value", live.getNo2(), "unit", "µg/m³", "safeLimit", 80));
+            pollutants.put("SO2", Map.of("value", live.getSo2(), "unit", "µg/m³", "safeLimit", 80));
+            pollutants.put("CO", Map.of("value", live.getCoMg(), "unit", "mg/m³", "safeLimit", 2.0));
+            pollutants.put("O3", Map.of("value", live.getO3(), "unit", "µg/m³", "safeLimit", 100));
+        } else {
+            Optional<AqiReading> latestOpt = aqiReadingRepository.findTopByStationIdOrderByMeasuredAtDesc(id);
+            aqi = latestOpt.map(AqiReading::getAqiValue).orElse(0);
+            dominant = latestOpt.map(AqiReading::getDominantPollutant).orElse("PM2.5");
+            pollutants.put("PM2.5", Map.of("value", 0.0, "unit", "µg/m³", "safeLimit", 60));
+            pollutants.put("PM10", Map.of("value", 0.0, "unit", "µg/m³", "safeLimit", 100));
+            pollutants.put("NO2", Map.of("value", 0.0, "unit", "µg/m³", "safeLimit", 80));
+            pollutants.put("SO2", Map.of("value", 0.0, "unit", "µg/m³", "safeLimit", 80));
+            pollutants.put("CO", Map.of("value", 0.0, "unit", "mg/m³", "safeLimit", 2.0));
+            pollutants.put("O3", Map.of("value", 0.0, "unit", "µg/m³", "safeLimit", 100));
+        }
+
         String category = aqiCalculationService.getCategory(aqi).name();
         String colorHex = getCpcbColor(aqi);
 
-        Map<String, Object> pollutants = new LinkedHashMap<>();
-        pollutants.put("PM2.5", Map.of("value", Math.round(aqi * 0.48), "unit", "µg/m³", "safeLimit", 60));
-        pollutants.put("PM10", Map.of("value", Math.round(aqi * 0.85), "unit", "µg/m³", "safeLimit", 100));
-        pollutants.put("NO2", Map.of("value", 46, "unit", "µg/m³", "safeLimit", 80));
-        pollutants.put("SO2", Map.of("value", 18, "unit", "µg/m³", "safeLimit", 80));
-        pollutants.put("CO", Map.of("value", 1.2, "unit", "mg/m³", "safeLimit", 2.0));
-        pollutants.put("O3", Map.of("value", 34, "unit", "µg/m³", "safeLimit", 100));
-
         String advisory = aqi > 300
-                ? "Avoid strenuous outdoor workouts. Keep windows closed during 6 AM-10 AM morning inversion. Wear N95 respirator."
+                ? "Avoid strenuous outdoor workouts. Keep windows closed during morning inversion. Wear N95 respirator."
                 : aqi > 200
                 ? "Sensitive groups should reduce prolonged outdoor exertion. Midday (1-3 PM) window is best for errands."
-                : "Air quality acceptable. Normal outdoor activities permitted.";
+                : aqi > 0
+                ? "Air quality acceptable. Normal outdoor activities permitted."
+                : "Live station telemetry is currently syncing. Refresh shortly for latest pollutant readings.";
 
         MapPopupDTO popup = MapPopupDTO.builder()
                 .stationId(id)
@@ -116,10 +166,10 @@ public class MapDataController {
                 .aqi(aqi)
                 .category(category)
                 .colorHex(colorHex)
-                .dominantPollutant("PM2.5")
+                .dominantPollutant(dominant)
                 .pollutants(pollutants)
                 .healthAdvisory(advisory)
-                .lastUpdated(LocalDateTime.now().minusMinutes(8).format(TIME_FMT))
+                .lastUpdated(LocalDateTime.now().format(TIME_FMT))
                 .build();
 
         return ResponseEntity.ok(ApiResponse.success(popup, "Station popup telemetry retrieved"));
@@ -132,34 +182,5 @@ public class MapDataController {
         if (aqi <= 300) return "#FB8500"; // Poor
         if (aqi <= 400) return "#D62828"; // Very Poor
         return "#6B0504"; // Severe
-    }
-
-    private int computeDeterministicAqi(String seed) {
-        int hash = Math.abs(seed.hashCode());
-        // Realistic Indian winter ranges: 180 to 380
-        return 180 + (hash % 190);
-    }
-
-    private List<MonitoringStation> getDefaultSampleStations() {
-        return List.of(
-                // Delhi NCR
-                MonitoringStation.builder().id(101L).name("Anand Vihar, Delhi").areaName("Anand Vihar ISBT").latitude(28.6476).longitude(77.3158).provider("DPCC").isActive(true).build(),
-                MonitoringStation.builder().id(102L).name("R K Puram, Delhi").areaName("R K Puram Sector 8").latitude(28.5632).longitude(77.1869).provider("DPCC").isActive(true).build(),
-                MonitoringStation.builder().id(103L).name("Punjabi Bagh, Delhi").areaName("West Delhi").latitude(28.6740).longitude(77.1310).provider("DPCC").isActive(true).build(),
-                MonitoringStation.builder().id(104L).name("Rohini Sector 16, Delhi").areaName("North West Delhi").latitude(28.7325).longitude(77.1199).provider("DPCC").isActive(true).build(),
-                MonitoringStation.builder().id(105L).name("Sector 62, Noida").areaName("Electronic City").latitude(28.6279).longitude(77.3621).provider("UPPCB").isActive(true).build(),
-                MonitoringStation.builder().id(106L).name("Vikas Sadan, Gurugram").areaName("Gurugram Central").latitude(28.4595).longitude(77.0266).provider("HSPCB").isActive(true).build(),
-                // Pune & Mumbai
-                MonitoringStation.builder().id(107L).name("Bavdhan, Pune").areaName("Bavdhan Khurd").latitude(18.5135).longitude(73.7744).provider("MPCB").isActive(true).build(),
-                MonitoringStation.builder().id(108L).name("Shivajinagar, Pune").areaName("Pune City").latitude(18.5314).longitude(73.8446).provider("MPCB").isActive(true).build(),
-                MonitoringStation.builder().id(109L).name("Bandra Kurla Complex, Mumbai").areaName("BKC").latitude(19.0607).longitude(72.8667).provider("MPCB").isActive(true).build(),
-                MonitoringStation.builder().id(110L).name("Colaba, Mumbai").areaName("South Mumbai").latitude(18.9067).longitude(72.8147).provider("MPCB").isActive(true).build(),
-                // Jaipur & Lucknow
-                MonitoringStation.builder().id(111L).name("Police Commissionerate, Jaipur").areaName("Jaipur ICCC").latitude(26.9124).longitude(75.7873).provider("RSPCB").isActive(true).build(),
-                MonitoringStation.builder().id(112L).name("Gomti Nagar, Lucknow").areaName("Lucknow East").latitude(26.8524).longitude(80.9992).provider("UPPCB").isActive(true).build(),
-                // Bengaluru & Kolkata
-                MonitoringStation.builder().id(113L).name("BTM Layout, Bengaluru").areaName("South Bengaluru").latitude(12.9166).longitude(77.6101).provider("KSPCB").isActive(true).build(),
-                MonitoringStation.builder().id(114L).name("Victoria Memorial, Kolkata").areaName("Maidan").latitude(22.5448).longitude(88.3426).provider("WBPCB").isActive(true).build()
-        );
     }
 }

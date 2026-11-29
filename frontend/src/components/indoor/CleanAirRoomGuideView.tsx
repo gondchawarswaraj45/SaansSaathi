@@ -47,6 +47,15 @@ export function CleanAirRoomGuideView({ guide }: Props) {
           <Info className="w-4 h-4 text-brand-sky-600 inline mr-1.5 -mt-0.5" />
           {guide.rationale}
         </p>
+
+        {/* Visual Blueprint Poster */}
+        <div className="mt-5 rounded-2xl overflow-hidden border border-border/60 shadow-sm max-h-72">
+          <img
+            src="/images/poster-clean-air-room.jpg"
+            alt="Clean Air Room Setup Illustration"
+            className="w-full h-full max-h-72 object-cover"
+          />
+        </div>
       </div>
 
       {/* Interactive Step-by-Step Checklist */}

@@ -249,7 +249,7 @@ public class ChallengeServiceImpl implements ChallengeService {
     @Override
     @Transactional(readOnly = true)
     public int getUserTotalPoints(Long userId) {
-        if (userId == null) return 45; // Default demo points
+        if (userId == null) return 0;
         return participantRepository.findByUserIdAndIsCompletedTrue(userId).stream()
                 .mapToInt(ChallengeParticipant::getPointsEarned)
                 .sum();

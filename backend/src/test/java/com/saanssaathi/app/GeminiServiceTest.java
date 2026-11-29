@@ -84,7 +84,7 @@ class GeminiServiceTest {
         assertThat(response.getSessionId()).isEqualTo(101L);
         assertThat(response.getContent()).contains("Child");
         assertThat(response.getContent()).contains("Disclaimer");
-        assertThat(response.getDisclaimer()).contains("Medical Disclaimer");
+        assertThat(response.getDisclaimer()).contains("Guidance Disclaimer");
     }
 
     @Test

@@ -63,16 +63,16 @@ export interface WeeklyOverviewData {
 }
 
 export const plannerApi = {
-  getTodayRoutine: async (aqi: number = 285) => {
+  getTodayRoutine: async (aqi?: number) => {
     const res = await axiosClient.get<{ data: DailyRoutine }>('/routines', {
-      params: { aqi },
+      params: aqi !== undefined ? { aqi } : undefined,
     })
     return res.data.data
   },
 
-  generateRoutine: async (date?: string, aqi: number = 285) => {
+  generateRoutine: async (date?: string, aqi?: number) => {
     const res = await axiosClient.post<{ data: DailyRoutine }>('/routines/generate', null, {
-      params: { date, aqi },
+      params: { date, ...(aqi !== undefined ? { aqi } : {}) },
     })
     return res.data.data
   },

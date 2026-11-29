@@ -1,9 +1,12 @@
 package com.saanssaathi.app.controller;
 
 import com.saanssaathi.app.common.ApiResponse;
+import com.saanssaathi.app.model.dto.request.ChangePasswordRequest;
+import com.saanssaathi.app.model.dto.request.DeleteAccountRequest;
 import com.saanssaathi.app.model.dto.request.LoginRequest;
 import com.saanssaathi.app.model.dto.request.RefreshTokenRequest;
 import com.saanssaathi.app.model.dto.request.RegisterRequest;
+import com.saanssaathi.app.model.dto.request.UpdateProfileRequest;
 import com.saanssaathi.app.model.dto.response.AuthResponse;
 import com.saanssaathi.app.model.dto.response.UserResponse;
 import com.saanssaathi.app.model.entity.User;
@@ -61,5 +64,32 @@ public class AuthController {
     public ResponseEntity<ApiResponse<UserResponse>> getCurrentUser(@AuthenticationPrincipal User user) {
         UserResponse response = authService.getCurrentUser(user);
         return ResponseEntity.ok(ApiResponse.success(response, "User profile retrieved"));
+    }
+
+    @PutMapping("/profile")
+    @Operation(summary = "Update authenticated user profile details")
+    public ResponseEntity<ApiResponse<AuthResponse>> updateProfile(
+            @AuthenticationPrincipal User user,
+            @Valid @RequestBody UpdateProfileRequest request) {
+        AuthResponse response = authService.updateProfile(user, request);
+        return ResponseEntity.ok(ApiResponse.success(response, "Profile updated successfully"));
+    }
+
+    @PutMapping("/password")
+    @Operation(summary = "Change authenticated user password")
+    public ResponseEntity<ApiResponse<Void>> changePassword(
+            @AuthenticationPrincipal User user,
+            @Valid @RequestBody ChangePasswordRequest request) {
+        authService.changePassword(user, request);
+        return ResponseEntity.ok(ApiResponse.success(null, "Password updated successfully"));
+    }
+
+    @DeleteMapping("/me")
+    @Operation(summary = "Permanently delete user account and associated data")
+    public ResponseEntity<ApiResponse<Void>> deleteAccount(
+            @AuthenticationPrincipal User user,
+            @Valid @RequestBody DeleteAccountRequest request) {
+        authService.deleteAccount(user, request);
+        return ResponseEntity.ok(ApiResponse.success(null, "Account deleted permanently"));
     }
 }

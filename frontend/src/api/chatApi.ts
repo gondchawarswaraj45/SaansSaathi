@@ -75,9 +75,9 @@ export const chatApi = {
     return res.data.data
   },
 
-  generateFamilyPlan: async (aqi: number = 285) => {
+  generateFamilyPlan: async (aqi?: number) => {
     const res = await axiosClient.post<{ data: string }>('/ai/family-recommendations', null, {
-      params: { aqi },
+      params: aqi !== undefined ? { aqi } : undefined,
     })
     return res.data.data
   },

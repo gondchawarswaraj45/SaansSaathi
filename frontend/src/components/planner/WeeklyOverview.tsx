@@ -40,10 +40,10 @@ export function WeeklyOverview({ data }: Props) {
         <div className="p-5 rounded-2xl bg-card border border-border shadow-sm space-y-1">
           <span className="text-xs font-bold text-muted-foreground uppercase">Average Week AQI</span>
           <div className="text-2xl font-black text-foreground">
-            {data.averageAqi}
+            {data.averageAqi > 0 ? data.averageAqi : '—'}
           </div>
           <p className="text-[11px] text-muted-foreground">
-            Typical Indian winter inversion condition
+            {data.averageAqi > 0 ? 'Based on recorded routine days' : 'Generate daily routines to track AQI trend'}
           </p>
         </div>
 
@@ -77,9 +77,15 @@ export function WeeklyOverview({ data }: Props) {
               </div>
 
               <div>
-                <span className={`text-[11px] font-extrabold px-2 py-0.5 rounded-full border inline-block ${getCategoryColor(day.aqiCategory)}`}>
-                  AQI {day.aqi}
-                </span>
+                {day.aqi > 0 ? (
+                  <span className={`text-[11px] font-extrabold px-2 py-0.5 rounded-full border inline-block ${getCategoryColor(day.aqiCategory)}`}>
+                    AQI {day.aqi}
+                  </span>
+                ) : (
+                  <span className="text-[11px] font-medium px-2 py-0.5 rounded-full border border-border text-muted-foreground inline-block">
+                    No routine
+                  </span>
+                )}
               </div>
 
               <div className="space-y-1">

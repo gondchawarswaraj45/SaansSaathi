@@ -28,16 +28,25 @@ export default function AboutPage() {
 
       <div className="max-w-4xl mx-auto px-4 pt-12 space-y-12">
         {/* Hero */}
-        <div className="space-y-3 text-center sm:text-left">
-          <span className="text-xs font-bold uppercase tracking-widest text-brand-green-600 bg-brand-green-50 dark:bg-brand-green-950 px-3 py-1 rounded-full border border-brand-green-200 dark:border-brand-green-900 inline-block">
-            Our Mission & Purpose
-          </span>
-          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
-            Protecting Indian Families from Winter Smog & Urban Air Pollution
-          </h1>
-          <p className="text-base text-muted-foreground leading-relaxed">
-            SaansSaathi (सांस साथी — <em>Your Breath Companion</em>) was conceived to solve the critical gap in air quality monitoring: turning cold numbers into life-saving, daily family decisions.
-          </p>
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
+          <div className="md:col-span-7 space-y-3 text-center sm:text-left">
+            <span className="text-xs font-bold uppercase tracking-widest text-brand-green-600 bg-brand-green-50 dark:bg-brand-green-950 px-3 py-1 rounded-full border border-brand-green-200 dark:border-brand-green-900 inline-block">
+              Our Mission &amp; Purpose
+            </span>
+            <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
+              Protecting Indian Families from Winter Smog &amp; Urban Air Pollution
+            </h1>
+            <p className="text-base text-muted-foreground leading-relaxed">
+              SaansSaathi (सांस साथी — <em>Your Breath Companion</em>) was conceived to solve the critical gap in air quality monitoring: turning cold numbers into life-saving, daily family decisions.
+            </p>
+          </div>
+          <div className="md:col-span-5 rounded-2xl overflow-hidden border border-border shadow-sm">
+            <img
+              src="/images/hero-clean-air.jpg"
+              alt="Clean air over Indian neighborhood"
+              className="w-full h-52 object-cover"
+            />
+          </div>
         </div>
 
         {/* The Problem Statement */}
@@ -75,7 +84,7 @@ export default function AboutPage() {
             <Cpu className="w-8 h-8 text-sky-500 mb-2" />
             <h3 className="font-bold text-base">Medical Safety Guardrails</h3>
             <p className="text-xs text-muted-foreground leading-relaxed">
-              AI recommendations enriched with localized context while strictly governed by clinical triage guardrails and emergency referrals.
+              Environmental health guidance enriched with localized context while strictly governed by clinical triage guardrails and emergency referrals.
             </p>
           </div>
         </div>
@@ -90,15 +99,15 @@ export default function AboutPage() {
             </div>
             <div>
               <span className="font-bold text-foreground block">Backend</span>
-              <span className="text-muted-foreground">Spring Boot 3.2, Java 17, Spring Security</span>
+              <span className="text-muted-foreground">Spring Boot 3.3, Java 17, Spring Security</span>
             </div>
             <div>
               <span className="font-bold text-foreground block">Database</span>
-              <span className="text-muted-foreground">MySQL 8.0, Flyway Migrations (23 tables)</span>
+              <span className="text-muted-foreground">SQLite Persistent Storage (Hibernate JPA)</span>
             </div>
             <div>
-              <span className="font-bold text-foreground block">AI & Telemetry</span>
-              <span className="text-muted-foreground">Google Gemini 1.5 Flash, OpenAQ v3, Open-Meteo</span>
+              <span className="font-bold text-foreground block">Environmental Guidance</span>
+              <span className="text-muted-foreground">CPCB NAQI Standards, OpenAQ v3, Open-Meteo</span>
             </div>
           </div>
         </div>

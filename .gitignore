@@ -65,9 +65,10 @@ backend/target/surefire-reports/
 backend/target/jacoco.exec
 
 # =====================================================
-# LOGS
+# LOGS & MEDIA EXPORTS
 # =====================================================
 *.log
+*.mp4
 logs/
 backend/logs/
 

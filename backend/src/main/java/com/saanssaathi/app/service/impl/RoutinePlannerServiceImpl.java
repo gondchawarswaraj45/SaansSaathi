@@ -1,6 +1,7 @@
 package com.saanssaathi.app.service.impl;
 
 import com.saanssaathi.app.exception.ResourceNotFoundException;
+import com.saanssaathi.app.integration.AirQualityIntegrationService;
 import com.saanssaathi.app.model.dto.request.RoutineActivityRequest;
 import com.saanssaathi.app.model.dto.response.DailyRoutineResponse;
 import com.saanssaathi.app.model.dto.response.RoutineActivityResponse;
@@ -11,6 +12,7 @@ import com.saanssaathi.app.service.AqiCalculationService;
 import com.saanssaathi.app.service.RoutinePlannerService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,13 +38,19 @@ public class RoutinePlannerServiceImpl implements RoutinePlannerService {
     private final FamilyMemberRepository familyMemberRepository;
     private final AqiCalculationService aqiCalculationService;
 
+    @Autowired(required = false)
+    private UserLocationRepository userLocationRepository;
+
+    @Autowired(required = false)
+    private AirQualityIntegrationService airQualityIntegrationService;
+
     private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("hh:mm a");
 
     @Override
     @Transactional
     public DailyRoutineResponse getTodayRoutine(Long userId, Integer currentAqi) {
         LocalDate today = LocalDate.now();
-        int aqi = currentAqi != null ? currentAqi : 285;
+        int aqi = resolveUserAqi(userId, currentAqi);
 
         Optional<DailyRoutine> existing = routineRepository.findByUserIdAndRoutineDate(userId, today);
         if (existing.isPresent()) {
@@ -58,7 +66,7 @@ public class RoutinePlannerServiceImpl implements RoutinePlannerService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + userId));
 
-        int aqi = currentAqi != null ? currentAqi : 285;
+        int aqi = resolveUserAqi(userId, currentAqi);
 
         Optional<DailyRoutine> existing = routineRepository.findByUserIdAndRoutineDate(userId, date);
         DailyRoutine routine;
@@ -230,21 +238,24 @@ public class RoutinePlannerServiceImpl implements RoutinePlannerService {
         int totalActivities = 0;
         int sumAqi = 0;
 
+        int daysWithData = 0;
+
         for (int i = 0; i < 7; i++) {
             LocalDate date = start.plusDays(i);
             Optional<DailyRoutine> rOpt = routines.stream().filter(r -> r.getRoutineDate().equals(date)).findFirst();
 
-            int aqi = rOpt.map(DailyRoutine::getAqiAtGen).orElse(265 + (i * 12) % 60);
-            int tot = rOpt.map(r -> r.getActivities().size()).orElse(5);
-            int comp = rOpt.map(r -> (int) r.getActivities().stream().filter(a -> Boolean.TRUE.equals(a.getIsCompleted())).count()).orElse(Math.max(1, (i * 2) % 5));
+            int aqi = rOpt.map(DailyRoutine::getAqiAtGen).orElse(0);
+            int tot = rOpt.map(r -> r.getActivities().size()).orElse(0);
+            int comp = rOpt.map(r -> (int) r.getActivities().stream().filter(a -> Boolean.TRUE.equals(a.getIsCompleted())).count()).orElse(0);
 
             int pct = tot > 0 ? (int) Math.round(((double) comp / tot) * 100) : 0;
+            String cat = aqi > 0 ? aqiCalculationService.getCategory(aqi).name() : "NO_DATA";
 
             days.add(WeeklyRoutineOverviewResponse.DailySummary.builder()
                     .date(date)
                     .dayOfWeek(date.getDayOfWeek().name().substring(0, 3))
                     .aqi(aqi)
-                    .aqiCategory(aqiCalculationService.getCategory(aqi).name())
+                    .aqiCategory(cat)
                     .totalActivities(tot)
                     .completedActivities(comp)
                     .compliancePercentage(pct)
@@ -252,7 +263,10 @@ public class RoutinePlannerServiceImpl implements RoutinePlannerService {
 
             totalCompleted += comp;
             totalActivities += tot;
-            sumAqi += aqi;
+            if (aqi > 0) {
+                sumAqi += aqi;
+                daysWithData++;
+            }
         }
 
         int overallScore = totalActivities > 0 ? (int) Math.round(((double) totalCompleted / totalActivities) * 100) : 0;
@@ -261,7 +275,7 @@ public class RoutinePlannerServiceImpl implements RoutinePlannerService {
                 .startDate(start)
                 .endDate(end)
                 .overallComplianceScore(overallScore)
-                .averageAqi(sumAqi / 7)
+                .averageAqi(daysWithData > 0 ? (sumAqi / daysWithData) : 0)
                 .totalActivitiesCompleted(totalCompleted)
                 .days(days)
                 .build();
@@ -399,7 +413,7 @@ public class RoutinePlannerServiceImpl implements RoutinePlannerService {
         int completed = (int) acts.stream().filter(a -> Boolean.TRUE.equals(a.getIsCompleted())).count();
         int pct = total > 0 ? (int) Math.round(((double) completed / total) * 100) : 0;
 
-        int aqi = r.getAqiAtGen() != null ? r.getAqiAtGen() : 285;
+        int aqi = r.getAqiAtGen() != null ? r.getAqiAtGen() : resolveUserAqi(r.getUser().getId(), null);
 
         return DailyRoutineResponse.builder()
                 .id(r.getId())
@@ -409,12 +423,54 @@ public class RoutinePlannerServiceImpl implements RoutinePlannerService {
                 .aqiAtGen(aqi)
                 .aqiCategory(aqiCalculationService.getCategory(aqi).name())
                 .isCustom(r.getIsCustom())
-                .bestOutdoorWindow("01:00 PM – 03:30 PM (Midday Solar Mixing)")
+                .bestOutdoorWindow(computeBestOutdoorWindow(aqi))
                 .completedActivitiesCount(completed)
                 .totalActivitiesCount(total)
                 .compliancePercentage(pct)
                 .activities(acts)
                 .build();
+    }
+
+    private int resolveUserAqi(Long userId, Integer suppliedAqi) {
+        if (suppliedAqi != null && suppliedAqi > 0) {
+            return suppliedAqi;
+        }
+        if (userLocationRepository != null && airQualityIntegrationService != null && userId != null) {
+            Optional<UserLocation> locOpt = userLocationRepository.findByUserIdAndIsPrimaryTrue(userId);
+            if (locOpt.isEmpty()) {
+                List<UserLocation> locations = userLocationRepository.findByUserId(userId);
+                if (!locations.isEmpty()) {
+                    locOpt = Optional.of(locations.get(0));
+                }
+            }
+            if (locOpt.isPresent()) {
+                UserLocation loc = locOpt.get();
+                if (loc.getLatitude() != null && loc.getLongitude() != null) {
+                    AirQualityIntegrationService.LiveAirQualityData live =
+                            airQualityIntegrationService.fetchLiveAirQuality(loc.getLatitude(), loc.getLongitude());
+                    if (live != null && live.isLive() && live.getAqi() > 0) {
+                        return live.getAqi();
+                    }
+                }
+            }
+        }
+        return 0;
+    }
+
+    private String computeBestOutdoorWindow(int aqi) {
+        if (aqi > 300) {
+            return "Minimize outdoor exposure (essential errands 01:00 PM – 02:30 PM with N95)";
+        }
+        if (aqi > 200) {
+            return "01:00 PM – 03:30 PM (Peak Afternoon Thermal Mixing)";
+        }
+        if (aqi > 100) {
+            return "11:00 AM – 04:00 PM (Post-Inversion Dispersion Window)";
+        }
+        if (aqi > 0) {
+            return "06:30 AM – 06:30 PM (Low Particulate Exposure Window)";
+        }
+        return "01:00 PM – 03:30 PM (Solar Dispersion · Pin location for live telemetry)";
     }
 
     private RoutineActivityResponse mapToActivityResponse(RoutineActivity a) {

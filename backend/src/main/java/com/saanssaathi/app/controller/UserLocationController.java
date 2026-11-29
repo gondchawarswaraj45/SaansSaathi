@@ -39,6 +39,12 @@ public class UserLocationController {
             @AuthenticationPrincipal User user,
             @Valid @RequestBody UserLocationRequest request) {
 
+        if (request.isPrimary()) {
+            List<UserLocation> existing = locationRepository.findByUserId(user.getId());
+            existing.forEach(loc -> loc.setPrimary(false));
+            locationRepository.saveAll(existing);
+        }
+
         UserLocation location = UserLocation.builder()
                 .user(user)
                 .name(request.getName())

@@ -1,9 +1,9 @@
 # ==============================================================================
 # SaansSaathi - Render Full-Stack Blueprint
-# 1-Click Cloud Deployment for Backend (Spring Boot + SQLite) & Frontend (Vite)
+# Free tier compatible out of the box (ephemeral SQLite in /tmp, or upgrade to
+# Starter plan and uncomment the persistent disk + set DB_URL to /data/saanssaathi.db)
 # ==============================================================================
 services:
-  # Spring Boot Backend API Service
   - type: web
     name: saanssaathi-backend
     env: docker
@@ -16,25 +16,29 @@ services:
       - key: SPRING_PROFILES_ACTIVE
         value: prod
       - key: DB_URL
-        value: jdbc:sqlite:/data/saanssaathi.db
+        value: jdbc:sqlite:/tmp/saanssaathi.db
       - key: JWT_SECRET
         generateValue: true
-      - key: GEMINI_API_KEY
+      - key: CHAT_API_KEY
         sync: false
+      - key: CHAT_API_URL
+        value: https://api.groq.com/openai/v1/chat/completions
+      - key: CHAT_API_MODEL
+        value: openai/gpt-oss-120b
       - key: OPENAQ_API_KEY
         sync: false
       - key: FRONTEND_URL
-        value: https://saanssaathi.vercel.app,https://saanssaathi-frontend.onrender.com
-    disk:
-      name: sqlite-data
-      mountPath: /data
-      sizeGB: 1
+        value: https://*.vercel.app,https://*.onrender.com
+    # Optional persistent SQLite storage (requires Render paid Starter plan or higher):
+    # disk:
+    #   name: sqlite-data
+    #   mountPath: /data
+    #   sizeGB: 1
 
-  # React + Vite Frontend Static Site
   - type: web
     name: saanssaathi-frontend
     env: static
-    buildCommand: cd frontend && npm install && npm run build
+    buildCommand: cd frontend && npm ci && npm run build
     staticPublishPath: ./frontend/dist
     plan: free
     region: oregon

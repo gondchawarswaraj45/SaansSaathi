@@ -30,13 +30,14 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-maven-
 
-      - name: Run Backend Test Suite (36 Tests)
+      - name: Run Backend Test Suite
         working-directory: backend
         env:
-          DB_URL: jdbc:sqlite:saanssaathi.db
+          DB_URL: jdbc:sqlite:target/test-ci.db
           JWT_SECRET: test-secret-key-for-ci-environment-must-be-at-least-32-chars-long
-          OPENAQ_API_KEY: test_openaq_mock_key
-          GEMINI_API_KEY: test_gemini_mock_key
+          CHAT_API_KEY: ""
+          OPENAQ_API_KEY: ""
+          GEMINI_API_KEY: ""
           FRONTEND_URL: http://localhost:5173
         run: mvn clean test
 

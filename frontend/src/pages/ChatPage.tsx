@@ -1,11 +1,13 @@
 import { useState, useEffect, useRef } from 'react'
-import { Bot, Shield, Sparkles, MessageSquare, Plus, Info, RefreshCw } from 'lucide-react'
+import { Bot, Shield, Plus, RefreshCw } from 'lucide-react'
 import toast from 'react-hot-toast'
 import {
   chatApi,
   type ChatSession,
   type ChatMessage,
 } from '@/api/chatApi'
+import { locationApi } from '@/api/locationApi'
+import { airQualityApi } from '@/api/airQualityApi'
 import { ChatBubble } from '@/components/chatbot/ChatBubble'
 import { ChatInput } from '@/components/chatbot/ChatInput'
 import { SuggestedQuestions } from '@/components/chatbot/SuggestedQuestions'
@@ -18,6 +20,8 @@ export default function ChatPage() {
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [isLoadingMessages, setIsLoadingMessages] = useState(false)
   const [isSending, setIsSending] = useState(false)
+  const [userCity, setUserCity] = useState<string>('your area')
+  const [liveAqi, setLiveAqi] = useState<number | undefined>(undefined)
 
   const messagesEndRef = useRef<HTMLDivElement>(null)
 
@@ -27,13 +31,31 @@ export default function ChatPage() {
     sessionId: 0,
     role: 'ASSISTANT',
     content:
-      'Namaste! I am your SaansSaathi AI Companion.\n\nI specialize in Indian urban winter smog defense, family health protection routines, Clean Air Rooms, and inversion management.\n\nHow can I help protect your family from pollution today?',
+      'Namaste! I am your SaansSaathi Air Assistant.\n\nI specialize in Indian urban winter smog defense, family health protection routines, Clean Air Rooms, and atmospheric inversion management.\n\nHow can I help protect your household today?',
     createdAt: new Date().toISOString(),
   }
 
-  // Load chat sessions on mount
+  // Load chat sessions and user's primary telemetry context on mount
   useEffect(() => {
     loadSessions()
+    async function loadUserTelemetry() {
+      try {
+        const locs = await locationApi.getLocations().catch(() => [])
+        const primary = locs.find((l) => l.primary || l.isPrimary) || locs[0]
+        if (primary) {
+          setUserCity(primary.areaName || primary.name)
+          const aq = await airQualityApi.getCurrent({
+            city: primary.name,
+            lat: primary.latitude,
+            lng: primary.longitude,
+          })
+          if (aq?.aqi !== undefined) setLiveAqi(aq.aqi)
+        }
+      } catch {
+        // Silent fallback
+      }
+    }
+    loadUserTelemetry()
   }, [])
 
   const loadSessions = async () => {
@@ -106,8 +128,8 @@ export default function ChatPage() {
       const response = await chatApi.sendMessage({
         sessionId: activeSessionId,
         message: text,
-        currentAqi: 285,
-        city: 'Delhi NCR',
+        currentAqi: liveAqi,
+        city: userCity,
       })
 
       // If this was a new session, update active session and refresh list
@@ -119,7 +141,7 @@ export default function ChatPage() {
       setMessages((prev) => [...prev, response])
     } catch (err) {
       console.error('Failed to send message', err)
-      toast.error('AI service temporarily unreachable. Using local advisory.')
+      toast.error('Consultation service temporarily unreachable. Using local advisory.')
       // Add local fallback message
       setMessages((prev) => [
         ...prev,
@@ -128,7 +150,7 @@ export default function ChatPage() {
           sessionId: activeSessionId || 0,
           role: 'ASSISTANT',
           content:
-            '⚠️ Communication note: Unable to connect to the cloud AI server right now. When outdoor AQI is elevated, please seal bedroom doors, avoid burning incense, and wear an N95 mask for outdoor exposure.\n\n⚠️ Medical Disclaimer: For air quality awareness and precautionary guidance only. Not medical advice.',
+            '⚠️ Communication note: Unable to reach the guidance service right now. When outdoor AQI is elevated, please seal bedroom doors, avoid burning incense, and wear a snug-fitting N95 mask for outdoor exposure.\n\n⚠️ Guidance Disclaimer: For air quality awareness and precautionary guidance only. Not medical advice.',
           createdAt: new Date().toISOString(),
         },
       ])
@@ -150,10 +172,10 @@ export default function ChatPage() {
         <div>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground flex items-center gap-2.5">
             <Bot className="w-7 h-7 text-brand-green-600" />
-            AI Air Quality Saathi
+            SaansSaathi Air Assistant
           </h1>
           <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-            Gemini-Powered Environmental Health & Family Protection Assistant • Grounded in CPCB & WHO Science
+            Environmental Health & Clean Air Guidance • Grounded in CPCB & WHO Science
           </p>
         </div>
 
@@ -163,7 +185,7 @@ export default function ChatPage() {
             onClick={handleNewChat}
             className="sm:hidden px-3.5 py-1.5 rounded-xl bg-brand-green-600 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm"
           >
-            <Plus className="w-3.5 h-3.5" /> New Chat
+            <Plus className="w-3.5 h-3.5" /> New Consultation
           </button>
         </div>
       </div>
@@ -172,7 +194,7 @@ export default function ChatPage() {
       <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-start gap-3 text-xs text-amber-900 dark:text-amber-200">
         <Shield className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
         <div className="leading-relaxed">
-          <strong>Medical & Safety Guardrail:</strong> SaansSaathi AI provides environmental exposure-reduction
+          <strong>Medical & Safety Guardrail:</strong> SaansSaathi Air Assistant provides environmental exposure-reduction
           protocols, inversion timing, and air purifier guidance. It does <em>not</em> provide medical diagnosis or
           prescribe medications. Always consult a pulmonologist or healthcare professional for clinical symptoms.
         </div>

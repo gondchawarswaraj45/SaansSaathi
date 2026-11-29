@@ -50,11 +50,24 @@ class AuthControllerIntegrationTest {
     }
 
     @Test
-    @DisplayName("Should successfully authenticate seeded admin user and return JWT")
+    @DisplayName("Should register and then authenticate newly enrolled user in SQLite")
     void shouldLoginDefaultAdmin() throws Exception {
+        String email = "enrolled." + System.currentTimeMillis() + "@saanssaathi.org";
+        RegisterRequest reg = RegisterRequest.builder()
+                .fullName("Enrolled User")
+                .email(email)
+                .password("SecurePass@123")
+                .city("Pune")
+                .build();
+
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(reg)))
+                .andExpect(status().isCreated());
+
         LoginRequest request = LoginRequest.builder()
-                .email("admin@saanssaathi.org")
-                .password("Admin@123")
+                .email(email)
+                .password("SecurePass@123")
                 .build();
 
         mockMvc.perform(post("/api/auth/login")
@@ -63,8 +76,8 @@ class AuthControllerIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success", is(true)))
                 .andExpect(jsonPath("$.data.accessToken", notNullValue()))
-                .andExpect(jsonPath("$.data.user.email", is("admin@saanssaathi.org")))
-                .andExpect(jsonPath("$.data.user.role", is("ADMIN")));
+                .andExpect(jsonPath("$.data.user.email", is(email)))
+                .andExpect(jsonPath("$.data.user.role", is("USER")));
     }
 
     @Test

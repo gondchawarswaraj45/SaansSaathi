@@ -1,5 +1,6 @@
 package com.saanssaathi.app.service.impl;
 
+import com.saanssaathi.app.integration.AirQualityIntegrationService;
 import com.saanssaathi.app.integration.WeatherIntegrationService;
 import com.saanssaathi.app.model.dto.response.AirQualityResponse;
 import com.saanssaathi.app.model.entity.City;
@@ -14,7 +15,6 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -26,46 +26,74 @@ public class AirQualityServiceImpl implements AirQualityService {
     private final MonitoringStationRepository stationRepository;
     private final AqiCalculationService aqiCalculationService;
     private final WeatherIntegrationService weatherService;
+    private final AirQualityIntegrationService airQualityIntegrationService;
 
     @Override
-    @Cacheable(value = "aqiCache", key = "#city != null ? #city : (#lat + '_' + #lng)")
+    @Cacheable(value = "aqiCache", key = "'current_' + (#city != null ? #city : '') + '_' + (#lat != null ? T(Math).round(#lat * 100.0) : '') + '_' + (#lng != null ? T(Math).round(#lng * 100.0) : '')")
     public AirQualityResponse getCurrentAirQuality(String city, Double lat, Double lng) {
-        String targetCity = (city != null && !city.isBlank()) ? city : "Pune";
-        double latitude = (lat != null) ? lat : 18.535;
-        double longitude = (lng != null) ? lng : 73.792;
+        String targetCity = (city != null && !city.isBlank()) ? city.trim() : null;
+        Double latitude = lat;
+        Double longitude = lng;
 
-        City cityEntity = cityRepository.findByNameIgnoreCase(targetCity)
-                .orElse(null);
-
-        if (cityEntity != null) {
-            latitude = cityEntity.getLatitude();
-            longitude = cityEntity.getLongitude();
+        if (latitude == null || longitude == null) {
+            if (targetCity != null) {
+                City cityEntity = resolveCityFromRepository(targetCity);
+                if (cityEntity != null) {
+                    latitude = cityEntity.getLatitude();
+                    longitude = cityEntity.getLongitude();
+                    targetCity = cityEntity.getName();
+                } else {
+                    AirQualityIntegrationService.GeoLocation geo = resolveGeocode(targetCity);
+                    if (geo != null) {
+                        latitude = geo.getLatitude();
+                        longitude = geo.getLongitude();
+                        targetCity = geo.getName();
+                    }
+                }
+            }
         }
 
-        // Realistic telemetry model calibrated for Indian urban smog
-        double pm25 = 138.0; // Elevated fine particulates in winter
-        double pm10 = 242.0;
-        double no2 = 48.0;
-        double so2 = 22.0;
-        double co = 1.4;
-        double o3 = 38.0;
+        if (latitude == null || longitude == null) {
+            City fallbackCatalogCity = cityRepository.findAll().stream().findFirst().orElse(null);
+            if (fallbackCatalogCity == null) {
+                throw new IllegalArgumentException("Please provide a valid city name or enable location access.");
+            }
+            targetCity = fallbackCatalogCity.getName();
+            latitude = fallbackCatalogCity.getLatitude();
+            longitude = fallbackCatalogCity.getLongitude();
+        } else if (targetCity == null) {
+            targetCity = "Current Location";
+        }
 
-        Map<String, Integer> subIndices = aqiCalculationService.calculateAllSubIndices(
-                pm25, pm10, no2, so2, co, o3);
+        AirQualityIntegrationService.LiveAirQualityData liveData =
+                airQualityIntegrationService.fetchLiveAirQuality(latitude, longitude);
+        WeatherIntegrationService.WeatherData weather =
+                weatherService.fetchCurrentWeather(latitude, longitude);
 
-        int aqi = aqiCalculationService.calculateOverallAqi(subIndices);
-        String dominant = aqiCalculationService.determineDominantPollutant(subIndices);
-        String category = aqiCalculationService.getCategory(aqi).name();
+        double pm25 = liveData.isLive() ? liveData.getPm25() : 0.0;
+        double pm10 = liveData.isLive() ? liveData.getPm10() : 0.0;
+        double no2 = liveData.isLive() ? liveData.getNo2() : 0.0;
+        double so2 = liveData.isLive() ? liveData.getSo2() : 0.0;
+        double co = liveData.isLive() ? liveData.getCoMg() : 0.0;
+        double o3 = liveData.isLive() ? liveData.getO3() : 0.0;
 
-        WeatherIntegrationService.WeatherData weather = weatherService.fetchCurrentWeather(latitude, longitude);
+        Map<String, Integer> subIndices = liveData.isLive() && liveData.getSubIndices() != null
+                ? liveData.getSubIndices()
+                : aqiCalculationService.calculateAllSubIndices(pm25, pm10, no2, so2, co, o3);
+
+        int aqi = liveData.isLive() ? liveData.getAqi() : aqiCalculationService.calculateOverallAqi(subIndices);
+        String dominant = liveData.isLive() ? liveData.getDominantPollutant()
+                : aqiCalculationService.determineDominantPollutant(subIndices);
+        String category = liveData.isLive() ? liveData.getCategory()
+                : aqiCalculationService.getCategory(aqi).name();
 
         List<AirQualityResponse.PollutantItem> pollutants = List.of(
-                AirQualityResponse.PollutantItem.builder().code("PM2.5").name("Fine Particulates").value(pm25).unit("µg/m³").safeLimit(60.0).subIndex(subIndices.get("PM2.5")).build(),
-                AirQualityResponse.PollutantItem.builder().code("PM10").name("Inhalable Coarse Dust").value(pm10).unit("µg/m³").safeLimit(100.0).subIndex(subIndices.get("PM10")).build(),
-                AirQualityResponse.PollutantItem.builder().code("NO2").name("Nitrogen Dioxide").value(no2).unit("µg/m³").safeLimit(80.0).subIndex(subIndices.get("NO2")).build(),
-                AirQualityResponse.PollutantItem.builder().code("SO2").name("Sulphur Dioxide").value(so2).unit("µg/m³").safeLimit(80.0).subIndex(subIndices.get("SO2")).build(),
-                AirQualityResponse.PollutantItem.builder().code("CO").name("Carbon Monoxide").value(co).unit("mg/m³").safeLimit(2.0).subIndex(subIndices.get("CO")).build(),
-                AirQualityResponse.PollutantItem.builder().code("O3").name("Ground Ozone").value(o3).unit("µg/m³").safeLimit(100.0).subIndex(subIndices.get("O3")).build()
+                AirQualityResponse.PollutantItem.builder().code("PM2.5").name("Fine Particulates").value(pm25).unit("µg/m³").safeLimit(60.0).subIndex(subIndices.getOrDefault("PM2.5", 0)).build(),
+                AirQualityResponse.PollutantItem.builder().code("PM10").name("Inhalable Coarse Dust").value(pm10).unit("µg/m³").safeLimit(100.0).subIndex(subIndices.getOrDefault("PM10", 0)).build(),
+                AirQualityResponse.PollutantItem.builder().code("NO2").name("Nitrogen Dioxide").value(no2).unit("µg/m³").safeLimit(80.0).subIndex(subIndices.getOrDefault("NO2", 0)).build(),
+                AirQualityResponse.PollutantItem.builder().code("SO2").name("Sulphur Dioxide").value(so2).unit("µg/m³").safeLimit(80.0).subIndex(subIndices.getOrDefault("SO2", 0)).build(),
+                AirQualityResponse.PollutantItem.builder().code("CO").name("Carbon Monoxide").value(co).unit("mg/m³").safeLimit(2.0).subIndex(subIndices.getOrDefault("CO", 0)).build(),
+                AirQualityResponse.PollutantItem.builder().code("O3").name("Ground Ozone").value(o3).unit("µg/m³").safeLimit(100.0).subIndex(subIndices.getOrDefault("O3", 0)).build()
         );
 
         return AirQualityResponse.builder()
@@ -73,11 +101,11 @@ public class AirQualityServiceImpl implements AirQualityService {
                 .category(category)
                 .dominantPollutant(dominant)
                 .locationName(targetCity)
-                .stationName(targetCity + " Central Monitoring Station")
+                .stationName(targetCity + " Atmospheric Monitoring Grid")
                 .latitude(latitude)
                 .longitude(longitude)
                 .updatedAt(LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")))
-                .isLive(true)
+                .isLive(liveData.isLive())
                 .pollutants(pollutants)
                 .weather(AirQualityResponse.WeatherInfo.builder()
                         .temperature(weather.getTemperature())
@@ -101,13 +129,85 @@ public class AirQualityServiceImpl implements AirQualityService {
 
     @Override
     public List<Map<String, Object>> getHourlyHistory(Long stationId) {
-        List<Map<String, Object>> history = new ArrayList<>();
-        int[] hourlyAqi = {210, 240, 310, 345, 270, 215, 290, 285};
-        String[] times = {"00:00", "03:00", "06:00", "09:00", "12:00", "15:00", "18:00", "21:00"};
+        return getHourlyHistory(stationId, null, null, null);
+    }
 
-        for (int i = 0; i < times.length; i++) {
-            history.add(Map.of("time", times[i], "aqi", hourlyAqi[i]));
+    @Override
+    public List<Map<String, Object>> getHourlyHistory(Long stationId, String city, Double lat, Double lng) {
+        Double latitude = lat;
+        Double longitude = lng;
+
+        if ((latitude == null || longitude == null) && stationId != null) {
+            MonitoringStation st = stationRepository.findById(stationId).orElse(null);
+            if (st != null) {
+                latitude = st.getLatitude();
+                longitude = st.getLongitude();
+            }
         }
-        return history;
+        if ((latitude == null || longitude == null) && city != null && !city.isBlank()) {
+            City c = resolveCityFromRepository(city.trim());
+            if (c != null) {
+                latitude = c.getLatitude();
+                longitude = c.getLongitude();
+            } else {
+                AirQualityIntegrationService.GeoLocation geo = resolveGeocode(city);
+                if (geo != null) {
+                    latitude = geo.getLatitude();
+                    longitude = geo.getLongitude();
+                }
+            }
+        }
+        if (latitude == null || longitude == null) {
+            City fallbackCatalogCity = cityRepository.findAll().stream().findFirst().orElse(null);
+            if (fallbackCatalogCity == null) {
+                return List.of();
+            }
+            latitude = fallbackCatalogCity.getLatitude();
+            longitude = fallbackCatalogCity.getLongitude();
+        }
+
+        AirQualityIntegrationService.LiveAirQualityData liveData =
+                airQualityIntegrationService.fetchLiveAirQuality(latitude, longitude);
+        if (liveData.isLive() && liveData.getHourlyHistory() != null) {
+            return liveData.getHourlyHistory();
+        }
+        return List.of();
+    }
+
+    @Override
+    public List<City> getAvailableCities() {
+        return cityRepository.findAll();
+    }
+
+    private City resolveCityFromRepository(String rawCity) {
+        City exact = cityRepository.findByNameIgnoreCase(rawCity).orElse(null);
+        if (exact != null) return exact;
+        if (rawCity.contains(",")) {
+            String[] parts = rawCity.split(",");
+            for (int i = parts.length - 1; i >= 0; i--) {
+                String candidate = parts[i].trim();
+                if (!candidate.isBlank()) {
+                    City matched = cityRepository.findByNameIgnoreCase(candidate).orElse(null);
+                    if (matched != null) return matched;
+                }
+            }
+        }
+        return null;
+    }
+
+    private AirQualityIntegrationService.GeoLocation resolveGeocode(String rawCity) {
+        AirQualityIntegrationService.GeoLocation geo = airQualityIntegrationService.geocodeCity(rawCity);
+        if (geo != null) return geo;
+        if (rawCity.contains(",")) {
+            String[] parts = rawCity.split(",");
+            for (int i = parts.length - 1; i >= 0; i--) {
+                String candidate = parts[i].trim();
+                if (!candidate.isBlank()) {
+                    AirQualityIntegrationService.GeoLocation partial = airQualityIntegrationService.geocodeCity(candidate);
+                    if (partial != null) return partial;
+                }
+            }
+        }
+        return null;
     }
 }

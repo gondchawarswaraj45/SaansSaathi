@@ -42,4 +42,19 @@ export const authApi = {
     const res = await axiosClient.get<{ data: User }>('/auth/me')
     return res.data.data
   },
+
+  updateProfile: async (data: { fullName: string; email: string; phone?: string }) => {
+    const res = await axiosClient.put<{ data: AuthResponseData }>('/auth/profile', data)
+    return res.data.data
+  },
+
+  changePassword: async (data: { currentPassword: string; newPassword: string }) => {
+    const res = await axiosClient.put('/auth/password', data)
+    return res.data
+  },
+
+  deleteAccount: async (password: string) => {
+    const res = await axiosClient.delete('/auth/me', { data: { password } })
+    return res.data
+  },
 }

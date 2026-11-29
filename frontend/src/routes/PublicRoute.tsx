@@ -10,10 +10,10 @@ interface PublicRouteProps {
  * Used for login/register/landing pages.
  */
 export default function PublicRoute({ children }: PublicRouteProps) {
-  const { isAuthenticated } = useAuthStore()
+  const { isAuthenticated, needsOnboarding } = useAuthStore()
 
   if (isAuthenticated) {
-    return <Navigate to="/dashboard" replace />
+    return <Navigate to={needsOnboarding ? '/onboarding' : '/dashboard'} replace />
   }
 
   return <>{children}</>

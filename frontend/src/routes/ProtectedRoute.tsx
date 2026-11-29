@@ -6,13 +6,14 @@ interface ProtectedRouteProps {
 }
 
 /**
- * ProtectedRoute – redirects to /login if the user is not authenticated.
+ * ProtectedRoute – redirects unauthenticated visitors to the Homepage (/)
+ * so users always land on home first and navigate to Sign In or Enroll from there.
  */
 export default function ProtectedRoute({ children }: ProtectedRouteProps) {
   const { isAuthenticated } = useAuthStore()
 
   if (!isAuthenticated) {
-    return <Navigate to="/login" replace />
+    return <Navigate to="/" replace />
   }
 
   return <>{children}</>

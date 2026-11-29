@@ -2,20 +2,17 @@ import { useState, useEffect } from 'react'
 import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet'
 import L from 'leaflet'
 import {
-  MapPin,
+  Compass,
   Navigation,
-  Layers,
   Info,
-  Filter,
   Search,
   RefreshCw,
-  Compass,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { mapApi, type MapStation } from '@/api/mapApi'
+import { airQualityApi, type CityInfo } from '@/api/airQualityApi'
 import { MapLegend } from '@/components/map/MapLegend'
 import { StationPopupContent } from '@/components/map/StationPopupContent'
-import { useThemeStore } from '@/store/themeStore'
 import BackButton from '@/components/common/BackButton'
 
 // Helper component to programmatically pan/zoom map when city changes
@@ -27,33 +24,41 @@ function ChangeMapView({ coords, zoom }: { coords: [number, number]; zoom: numbe
   return null
 }
 
-// Preset Indian city coordinates for quick navigation
-const CITY_CENTERS: Record<string, { coords: [number, number]; zoom: number; label: string }> = {
-  ALL: { coords: [22.5, 78.9], zoom: 5, label: 'All India View' },
-  Delhi: { coords: [28.6139, 77.209], zoom: 11, label: 'Delhi NCR' },
-  Pune: { coords: [18.5204, 73.8567], zoom: 12, label: 'Pune' },
-  Mumbai: { coords: [19.076, 72.8777], zoom: 11, label: 'Mumbai' },
-  Jaipur: { coords: [26.9124, 75.7873], zoom: 12, label: 'Jaipur' },
-  Lucknow: { coords: [26.8467, 80.9462], zoom: 12, label: 'Lucknow' },
-  Bengaluru: { coords: [12.9716, 77.5946], zoom: 11, label: 'Bengaluru' },
-  Kolkata: { coords: [22.5726, 88.3639], zoom: 11, label: 'Kolkata' },
-}
+const INDIA_OVERVIEW_CENTER: [number, number] = [22.5, 78.9]
+const INDIA_OVERVIEW_ZOOM = 5
 
 export default function MapPage() {
   const [stations, setStations] = useState<MapStation[]>([])
+  const [cities, setCities] = useState<CityInfo[]>([])
   const [selectedCity, setSelectedCity] = useState('ALL')
   const [riskFilter, setRiskFilter] = useState<'ALL' | 'HIGH' | 'LOW'>('ALL')
   const [searchQuery, setSearchQuery] = useState('')
   const [isLoading, setIsLoading] = useState(true)
 
-  const [mapCenter, setMapCenter] = useState<[number, number]>(CITY_CENTERS.ALL.coords)
-  const [mapZoom, setMapZoom] = useState<number>(CITY_CENTERS.ALL.zoom)
+  const [mapCenter, setMapCenter] = useState<[number, number]>(INDIA_OVERVIEW_CENTER)
+  const [mapZoom, setMapZoom] = useState<number>(INDIA_OVERVIEW_ZOOM)
   const [userLocation, setUserLocation] = useState<[number, number] | null>(null)
-  const { isDark } = useThemeStore()
 
   useEffect(() => {
-    loadStations()
+    loadInitialData()
   }, [])
+
+  const loadInitialData = async () => {
+    setIsLoading(true)
+    try {
+      const [stationList, cityList] = await Promise.all([
+        mapApi.getStations(),
+        airQualityApi.getCities().catch(() => []),
+      ])
+      setStations(stationList || [])
+      setCities(cityList || [])
+    } catch (err) {
+      console.error('Failed to load stations', err)
+      toast.error('Could not fetch live monitoring stations')
+    } finally {
+      setIsLoading(false)
+    }
+  }
 
   const loadStations = async (city?: string) => {
     setIsLoading(true)
@@ -70,9 +75,21 @@ export default function MapPage() {
 
   const handleCityChange = (cityKey: string) => {
     setSelectedCity(cityKey)
-    if (CITY_CENTERS[cityKey]) {
-      setMapCenter(CITY_CENTERS[cityKey].coords)
-      setMapZoom(CITY_CENTERS[cityKey].zoom)
+    if (cityKey === 'ALL') {
+      setMapCenter(INDIA_OVERVIEW_CENTER)
+      setMapZoom(INDIA_OVERVIEW_ZOOM)
+      return
+    }
+    const cityMatch = cities.find((c) => c.name === cityKey)
+    if (cityMatch) {
+      setMapCenter([cityMatch.latitude, cityMatch.longitude])
+      setMapZoom(11)
+      return
+    }
+    const stationMatch = stations.find((s) => s.cityName === cityKey)
+    if (stationMatch) {
+      setMapCenter([stationMatch.latitude, stationMatch.longitude])
+      setMapZoom(11)
     }
   }
 
@@ -216,68 +233,44 @@ export default function MapPage() {
         </div>
       </div>
 
-      {/* Control Bar: City selector, Search box & Risk filters */}
-      <div className="p-4 rounded-3xl bg-card border border-border shadow-sm flex flex-wrap items-center justify-between gap-3 text-xs">
-        {/* City Filter Buttons */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 max-w-full">
-          {Object.entries(CITY_CENTERS).map(([key, val]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => handleCityChange(key)}
-              className={`px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition-all ${
-                selectedCity === key
-                  ? 'bg-brand-green-600 text-white shadow-xs'
-                  : 'bg-muted/50 text-foreground hover:bg-muted'
-              }`}
-            >
-              {val.label}
-            </button>
-          ))}
+      {/* Control Bar: City dropdown, Search box & Risk filter */}
+      <div className="p-3.5 rounded-2xl bg-card border border-border shadow-xs flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="flex items-center gap-2">
+          <select
+            value={selectedCity}
+            onChange={(e) => handleCityChange(e.target.value)}
+            className="px-3 py-1.5 rounded-xl border border-border bg-background text-xs font-semibold focus:outline-none"
+            aria-label="Select city region"
+          >
+            <option value="ALL">All Active Regions</option>
+            {cities.map((c) => (
+              <option key={c.id} value={c.name}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={riskFilter}
+            onChange={(e) => setRiskFilter(e.target.value as 'ALL' | 'HIGH' | 'LOW')}
+            className="px-3 py-1.5 rounded-xl border border-border bg-background text-xs font-semibold focus:outline-none"
+            aria-label="Filter by AQI severity"
+          >
+            <option value="ALL">All Readings</option>
+            <option value="HIGH">High Smog (&gt; 200)</option>
+            <option value="LOW">Lower (&le; 200)</option>
+          </select>
         </div>
 
-        {/* Search & Risk Filter */}
-        <div className="flex items-center gap-2 w-full sm:w-auto">
-          <div className="relative flex-1 sm:w-56">
-            <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-muted-foreground" />
-            <input
-              type="text"
-              placeholder="Search station or area..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-border bg-background text-xs focus:outline-none focus:ring-2 focus:ring-brand-green-500"
-            />
-          </div>
-
-          <div className="flex items-center gap-1 bg-muted/60 p-1 rounded-xl border border-border">
-            <button
-              type="button"
-              onClick={() => setRiskFilter('ALL')}
-              className={`px-2 py-1 rounded-lg text-[10px] font-bold ${
-                riskFilter === 'ALL' ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground'
-              }`}
-            >
-              All
-            </button>
-            <button
-              type="button"
-              onClick={() => setRiskFilter('HIGH')}
-              className={`px-2 py-1 rounded-lg text-[10px] font-bold ${
-                riskFilter === 'HIGH' ? 'bg-red-500 text-white' : 'text-muted-foreground'
-              }`}
-            >
-              Smog &gt;200
-            </button>
-            <button
-              type="button"
-              onClick={() => setRiskFilter('LOW')}
-              className={`px-2 py-1 rounded-lg text-[10px] font-bold ${
-                riskFilter === 'LOW' ? 'bg-emerald-600 text-white' : 'text-muted-foreground'
-              }`}
-            >
-              &le;200
-            </button>
-          </div>
+        <div className="relative w-full sm:w-64">
+          <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-muted-foreground" />
+          <input
+            type="text"
+            placeholder="Search station or area..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-border bg-background text-xs focus:outline-none focus:ring-2 focus:ring-brand-green-500"
+          />
         </div>
       </div>
 
@@ -291,15 +284,10 @@ export default function MapPage() {
         >
           <ChangeMapView coords={mapCenter} zoom={mapZoom} />
 
-          {/* CartoDB Voyager (Light) or Dark Matter (Dark) tiles */}
+          {/* OpenStreetMap public tiles (100% free, no API key required) */}
           <TileLayer
-            key={isDark ? 'dark-tiles' : 'light-tiles'}
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
-            url={
-              isDark
-                ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-                : 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png'
-            }
+            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
           />
 
           {/* User GPS Pin if located */}

@@ -54,10 +54,10 @@ export default function PrivacyPolicyPage() {
 
           <section className="space-y-2">
             <h2 className="text-base font-bold text-foreground flex items-center gap-2">
-              <Lock className="w-4 h-4 text-amber-500" /> 3. Security & AI Processing
+              <Lock className="w-4 h-4 text-amber-500" /> 3. Security & Telemetry Processing
             </h2>
             <p>
-              All communication between your client and our backend is encrypted using TLS. AI conversational prompts sent to the Google Gemini API are anonymized and contain only environmental telemetry and demographic categories. No Personally Identifiable Information (PII) is included in LLM context windows.
+              All communication between your client and our backend is encrypted using TLS. Environmental queries are anonymized and contain only atmospheric telemetry and demographic categories. No Personally Identifiable Information (PII) is included in query contexts.
             </p>
           </section>
 

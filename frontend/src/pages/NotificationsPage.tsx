@@ -39,54 +39,12 @@ export default function NotificationsPage() {
     setLoading(true)
     try {
       const pageData = await notificationApi.getNotifications(0, 30)
-      if (pageData?.content && pageData.content.length > 0) {
-        setNotifications(pageData.content)
-      } else {
-        // Mock fallback if fresh db
-        setNotifications([
-          {
-            id: 1,
-            type: 'AQI_ALERT',
-            title: '🚨 AQI Alert: Delhi / Anand Vihar reached 342 (Very Poor)',
-            message: 'Current air quality crossed your threshold of 200. Heavy particulate accumulation due to temperature inversion. Outdoor cardio strictly not recommended.',
-            isRead: false,
-            actionUrl: '/dashboard',
-            createdAt: new Date(Date.now() - 15 * 60000).toISOString(),
-          },
-          {
-            id: 2,
-            type: 'MORNING_BRIEFING',
-            title: '☀️ Daily Air Quality Briefing',
-            message: 'Today\'s morning AQI is 265 (Poor). Smog trapped under nighttime inversion until 10:30 AM. Optimal outdoor ventilation window: 1:00 PM – 3:30 PM.',
-            isRead: false,
-            actionUrl: '/planner',
-            createdAt: new Date(Date.now() - 180 * 60000).toISOString(),
-          },
-          {
-            id: 3,
-            type: 'FAMILY_ALERT',
-            title: '🛡️ Family Alert: Health Advisory for Aarav (Child)',
-            message: 'School outdoor recess advisory: Ground PM2.5 levels exceed safe limits for children. Indoor physical games recommended.',
-            isRead: true,
-            actionUrl: '/family',
-            createdAt: new Date(Date.now() - 24 * 3600000).toISOString(),
-          },
-          {
-            id: 4,
-            type: 'INDOOR_TIP',
-            title: '🏠 Indoor Air Hack: Kitchen Exhaust Timing',
-            message: 'Always run kitchen exhausts during tadka or high-heat frying. Indoor PM2.5 can spike 3x higher than outdoor air during unventilated cooking.',
-            isRead: true,
-            actionUrl: '/indoor',
-            createdAt: new Date(Date.now() - 48 * 3600000).toISOString(),
-          },
-        ])
-      }
+      setNotifications(pageData?.content || [])
 
       const prefs = await notificationApi.getPreferences()
       if (prefs) setPreferences(prefs)
     } catch {
-      // Mock fallback
+      setNotifications([])
     } finally {
       setLoading(false)
     }
@@ -138,23 +96,24 @@ export default function NotificationsPage() {
 
   const handleSimulateAlert = async () => {
     try {
-      const newNotif = await notificationApi.triggerTestAlert(365, 'Delhi / Punjabi Bagh')
+      const { locationApi } = await import('@/api/locationApi')
+      const { airQualityApi } = await import('@/api/airQualityApi')
+      const locs = await locationApi.getLocations().catch(() => [])
+      const primary = locs.find((l) => l.primary || l.isPrimary) || locs[0]
+      const aq = primary
+        ? await airQualityApi.getCurrent({ city: primary.name, lat: primary.latitude, lng: primary.longitude })
+        : await airQualityApi.getCurrent()
+
+      const liveAqi = aq?.aqi ?? 200
+      const label = primary ? primary.areaName || primary.name : aq?.locationName || 'Current Location'
+
+      const newNotif = await notificationApi.triggerTestAlert(liveAqi, label)
       if (newNotif) {
         setNotifications((prev) => [newNotif, ...prev])
-        toast.success('Simulated high-smog alert triggered!')
+        toast.success(`Live AQI threshold check logged for ${label} (AQI ${liveAqi})`)
       }
     } catch {
-      const simulated: NotificationItem = {
-        id: Date.now(),
-        type: 'AQI_ALERT',
-        title: '🚨 AQI Alert: Delhi / Punjabi Bagh reached 365 (Very Poor)',
-        message: 'Current air quality crossed your threshold of 200. Category: Very Poor. Avoid prolonged outdoor exertion and keep air purifiers on high.',
-        isRead: false,
-        actionUrl: '/dashboard',
-        createdAt: new Date().toISOString(),
-      }
-      setNotifications((prev) => [simulated, ...prev])
-      toast.success('Simulated high-smog alert triggered!')
+      toast.error('Could not run live threshold check. Please ensure you are signed in.')
     }
   }
 
@@ -236,9 +195,9 @@ export default function NotificationsPage() {
           <button
             onClick={handleSimulateAlert}
             className="btn-secondary text-xs flex items-center gap-1.5 px-3 py-2 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950"
-            title="Simulate severe winter smog breach"
+            title="Check your live neighborhood AQI against threshold right now"
           >
-            <ShieldAlert className="w-3.5 h-3.5" /> Test Alert
+            <ShieldAlert className="w-3.5 h-3.5" /> Check Live Threshold
           </button>
 
           {unreadCount > 0 && (

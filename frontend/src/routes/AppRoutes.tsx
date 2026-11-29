@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react'
-import { Routes, Route, Navigate } from 'react-router-dom'
+import { Routes, Route } from 'react-router-dom'
 import MainLayout from '@/layout/MainLayout'
 import ProtectedRoute from './ProtectedRoute'
 import PublicRoute from './PublicRoute'
@@ -18,6 +18,7 @@ const ChatPage          = lazy(() => import('@/pages/ChatPage'))
 const ChallengesPage    = lazy(() => import('@/pages/ChallengesPage'))
 const NotificationsPage = lazy(() => import('@/pages/NotificationsPage'))
 const SettingsPage      = lazy(() => import('@/pages/SettingsPage'))
+const ProfilePage       = lazy(() => import('@/pages/ProfilePage'))
 const AdminPage         = lazy(() => import('@/pages/AdminPage'))
 const AboutPage         = lazy(() => import('@/pages/AboutPage'))
 const PrivacyPolicyPage = lazy(() => import('@/pages/PrivacyPolicyPage'))
@@ -60,9 +61,9 @@ export default function AppRoutes() {
           <Route path="/chat"           element={<ChatPage />} />
           <Route path="/challenges"     element={<ChallengesPage />} />
           <Route path="/notifications"  element={<NotificationsPage />} />
+          <Route path="/profile"        element={<ProfilePage />} />
           <Route path="/settings"       element={<SettingsPage />} />
           <Route path="/admin"          element={<AdminPage />} />
-          <Route index element={<Navigate to="/dashboard" replace />} />
         </Route>
 
         {/* 404 */}

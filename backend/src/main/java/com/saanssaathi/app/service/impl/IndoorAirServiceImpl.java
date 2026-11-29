@@ -62,17 +62,19 @@ public class IndoorAirServiceImpl implements IndoorAirService {
     @Override
     @Transactional(readOnly = true)
     public IndoorAssessmentResponse getLatestAssessment(Long userId) {
+        if (userId == null) return null;
         return assessmentRepository.findTopByUserIdOrderByCreatedAtDesc(userId)
                 .map(this::mapToResponse)
-                .orElseGet(this::createDefaultAssessmentResponse);
+                .orElse(null);
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<IndoorRecommendationDTO> getRecommendations(Long userId) {
+        if (userId == null) return List.of();
         return assessmentRepository.findTopByUserIdOrderByCreatedAtDesc(userId)
                 .map(this::generateRecommendations)
-                .orElseGet(() -> generateRecommendations(createDefaultAssessment(null)));
+                .orElseGet(List::of);
     }
 
     @Override

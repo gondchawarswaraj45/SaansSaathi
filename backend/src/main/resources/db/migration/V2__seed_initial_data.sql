@@ -104,16 +104,3 @@ INSERT INTO clean_air_challenges (title, description, category, duration_days, p
 ('Combine Errands Challenge',
  'Plan and combine all your outdoor errands into the minimum possible trips this week to reduce vehicle trips.',
  'TRANSPORT', 7, 10);
-
--- ============================================================
--- CREATE DEFAULT ADMIN USER (password: Admin@123)
--- BCrypt hash of 'Admin@123' with factor 12
--- ============================================================
--- NOTE: Change this password immediately after first deployment!
-INSERT INTO users (email, password_hash, full_name, role, is_verified, is_active) VALUES
-('admin@saanssaathi.in',
- '$2a$12$LQv3c1yqBWVHxkd0LHAkCOYz6TiJVvMKJGj9fMBPJAQNxLCBEJhPu',
- 'SaansSaathi Admin',
- 'ADMIN',
- TRUE,
- TRUE);
